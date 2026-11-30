@@ -22,5 +22,12 @@ services:
       timeout: 5s
       retries: 3
 
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    ports:
+      - "6006:6006"
+    environment:
+      - PHOENIX_WORKING_DIR=/phoenix
+
 volumes:
   qdrant_data:

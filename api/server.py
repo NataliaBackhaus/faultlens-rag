@@ -15,6 +15,7 @@ from generation.guard import check_citations, should_abstain, wrong_model_abstai
 from generation.llm_client import OllamaClient
 from ingest.index import get_client
 from retrieval.search import retrieve
+from tracing.setup import configure_tracing, tracer
 
 # MODEL_TO_DOC maps the human-readable model name from the request to the
 # doc_id used inside Qdrant - needed by wrong_model_abstain.
@@ -35,6 +36,7 @@ MODEL_TO_DOC: dict[str, str] = {
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configure_tracing()
     app.state.qdrant = get_client()
     app.state.llm = OllamaClient()
     yield
@@ -84,36 +86,55 @@ def ask(body: AskRequest, request: Request):
     llm = request.app.state.llm
     trace_id = str(uuid.uuid4())
 
-    passages = retrieve(qdrant, body.question)
-    rerank_scores = [p.get("_score", 0.0) for p in passages]
+    with tracer.start_as_current_span("ask") as root:
+        root.set_attribute("faultlens.trace_id", trace_id)
+        root.set_attribute("faultlens.question", body.question)
+        root.set_attribute("faultlens.model", body.model or "")
 
-    if should_abstain(rerank_scores):
-        return AskResponse(
-            trace_id=trace_id,
-            abstained=True,
-            diagnosis="",
-            causes=[],
-            steps=[],
-            safety=[],
-            citations=[],
-        )
+        with tracer.start_as_current_span("retrieve") as span:
+            passages = retrieve(qdrant, body.question)
+            rerank_scores = [p.get("_score", 0.0) for p in passages]
+            span.set_attribute("retrieval.passages", len(passages))
+            top_score = round(rerank_scores[0], 4) if rerank_scores else 0.0
+            span.set_attribute("retrieval.top_score", top_score)
 
-    doc_id = MODEL_TO_DOC.get(body.model)
-    if wrong_model_abstain(passages, doc_id):
-        return AskResponse(
-            trace_id=trace_id,
-            abstained=True,
-            diagnosis="",
-            causes=[],
-            steps=[],
-            safety=[],
-            citations=[],
-        )
-    answer = generate_answer(llm, body.question, passages)
-    answer = check_citations(answer, passages)
+        if should_abstain(rerank_scores):
+            root.set_attribute("faultlens.abstained", True)
+            root.set_attribute("faultlens.abstain_reason", "low_score")
+            return AskResponse(
+                trace_id=trace_id,
+                abstained=True,
+                diagnosis="",
+                causes=[],
+                steps=[],
+                safety=[],
+                citations=[],
+            )
+
+        doc_id = MODEL_TO_DOC.get(body.model)
+        if wrong_model_abstain(passages, doc_id):
+            root.set_attribute("faultlens.abstained", True)
+            root.set_attribute("faultlens.abstain_reason", "wrong_model")
+            return AskResponse(
+                trace_id=trace_id,
+                abstained=True,
+                diagnosis="",
+                causes=[],
+                steps=[],
+                safety=[],
+                citations=[],
+            )
+
+        with tracer.start_as_current_span("generate"):
+            answer = generate_answer(llm, body.question, passages)
+
+        with tracer.start_as_current_span("check_citations") as span:
+            answer = check_citations(answer, passages)
+            span.set_attribute("citations.count", len(answer.get("citations", [])))
+
+        root.set_attribute("faultlens.abstained", False)
 
     citations = []
-
     for c in answer["citations"]:
         parts = c.split()
         ref = parts[0]
