@@ -1,58 +1,181 @@
-# FaultLens RAG: multimodal troubleshooting for solar installers
+# FaultLens RAG: multimodal troubleshooting for solar inverters
 
 [![CI](https://github.com/NataliaBackhaus/faultlens-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/NataliaBackhaus/faultlens-rag/actions/workflows/ci.yml)
 
-**Multimodal RAG copilot that diagnoses solar inverter error codes from technical manuals, and cites the page.**
+A solar installer calls the help desk to decode an error code flashing on a rooftop inverter.
+Manufacturer manuals run to 300 pages, mix text with wiring diagrams and LED charts, and differ
+between firmware versions - so the right answer is buried, and the wrong answer means a dangerous
+reattempt on the roof. FaultLens RAG takes the inverter model and error code, searches three
+indexed manuals (including figures), and returns the diagnosis with the exact page cited.
 
-An installer types a model and an error code; FaultLens RAG returns the diagnosis, likely causes, the fix and the exact manual page, including answers hidden in wiring diagrams and LED charts. Answers are filtered by model and firmware, so a fix for one inverter is never served for another.
+v1 covers SMA Sunny Boy HF/TL and Fronius Symo inverters (English manuals). v2 adds Viessmann
+heat pumps. The entire stack is free and open-source: no API keys, no paid services.
 
-- v1: SMA and Fronius inverters (English manuals)
-- v2: Viessmann heat pumps
-- 100% free and open-source stack: Docling, Qwen2.5-VL via Ollama, Qdrant, FastEmbed, FastAPI, Streamlit, Ragas, Arize Phoenix
+---
 
-Status: in development. Results, architecture diagram and demo video will appear here as the sprints land.
+## Results
 
-## Local hardware
+Eval set: 100 questions across four categories - code lookup, figure questions, wrong-model traps,
+and unanswerable queries. Retrieval metrics are averaged across all 100; wrong-model and
+unanswerable questions contribute Recall=0 and MRR=0 (no gold document exists for them).
 
-Development machine: Intel Core i5-14600K · 15 GB RAM · AMD Radeon RX 6750 XT (12 GB VRAM)
+### Retrieval ablation
 
-Measured inference speed (Ollama, GPU via ROCm):
+| Configuration | Recall@10 | MRR |
+|---|---|---|
+| BM25 only | 0.320 | 0.117 |
+| Dense only (bge-base-en-v1.5) | 0.200 | 0.089 |
+| Hybrid BM25 + dense (k=20) | 0.260 | 0.112 |
+| **Hybrid + bge-reranker-base** | **0.520** | **0.438** |
 
-| Model | Task | Tokens/s |
-|-------|------|----------|
-| qwen2.5:3b | Text generation | ~60–134 |
-| qwen2.5vl:7b | Vision + text | ~75 |
+BM25 beats dense on this domain because error codes are exact lexical tokens ("Event 34",
+"Waiting time active"). The cross-encoder reranker doubles Recall@10 and nearly quadruples MRR -
+the single largest improvement in the pipeline.
 
-At 75 tokens/s, describing ~500 figures takes roughly 15-20 minutes locally - no Kaggle GPU needed for ingestion.
+### Answer quality (Qwen2.5 3B judge, 100 questions, 2026-11-23)
 
-## Running the service
+| Metric | Value |
+|---|---|
+| Faithfulness | 0.862 |
+| Correctness | 0.862 |
+| Citation accuracy | 0.400 |
+| Abstain precision | 1.000 |
+| Abstain recall | 0.343 |
 
-Prerequisites: Docker (for Qdrant) and Ollama with `qwen2.5:3b` pulled.
+Citation accuracy is the main gap: the model often answers correctly but omits or mis-formats
+the page number. Abstain precision is perfect (never refuses an answerable question), but
+abstain recall is low - the reranker scores on wrong-model passages are still high enough to
+pass the threshold roughly half the time.
 
-```bash
-# 1. Start Qdrant
-docker compose up -d qdrant
+Full report with sprint-by-sprint evolution: [`docs/results.md`](docs/results.md).
 
-# 2. Start the FastAPI service (port 8000)
-PYTHONPATH=. uv run uvicorn api.server:app --port 8000
+---
 
-# 3. Start the Streamlit UI (port 8501, in a second terminal)
-uv run streamlit run ui/app.py
+## Architecture
 
-# Export thumbs-down feedback as draft eval questions
-make feedback
+```
+Installer query                      3 manuals (SMA HF, SMA TL, Fronius Symo)
+  model + error code                   Docling parsing: prose, table rows, figures
+        |                                        |
+        v                                        v
+  [BM25 + dense via Qdrant, prefetch k=20]  <---
+        |
+        v
+  [bge-reranker-base cross-encoder]   -- re-ranks to top 5
+        |
+        v
+  [Qwen2.5 3B via Ollama]             -- structured JSON output (diagnosis, causes, steps, safety, citations)
+        |
+        v
+  [Guard]  wrong-model filter + low-score abstain
+        |
+        v
+  Response: diagnosis + causes + fix steps + cited page image
 ```
 
-The OpenAPI docs are available at http://localhost:8000/docs.
+### Key design decisions
 
-To start Arize Phoenix for query tracing (optional, port 6006):
+**Two-stage retrieval.** BM25 generates candidates fast (lexical match on error codes);
+the cross-encoder reranks with full (query, passage) attention. Skipping the reranker cuts
+Recall@10 in half.
+
+**Multimodal ingestion.** Docling extracts tables as structured rows and captions figures with
+Qwen2.5-VL, so answers inside LED charts and wiring diagrams are searchable as text.
+
+**Model-scoped index.** Each chunk carries a `doc_id` (e.g. `sma_sunnyboy_hf_2-3kw`). The
+retrieval filter and a wrong-model guard prevent a fix from one manual appearing for a different
+inverter model.
+
+**Local-first, free.** Ollama serves both the vision model (ingestion) and the text model
+(generation) on the development GPU. No API key is required at any point.
+
+---
+
+## Quick start
+
+Prerequisites: Docker, Ollama with `qwen2.5:3b` pulled, `uv` for Python.
+
+```bash
+# 1. Clone and start Qdrant
+git clone https://github.com/NataliaBackhaus/faultlens-rag && cd faultlens-rag
+docker compose up -d qdrant
+
+# 2. Pull the LLM
+ollama pull qwen2.5:3b
+
+# 3. Start the FastAPI service
+PYTHONPATH=. uv run uvicorn api.server:app --port 8000
+
+# 4. Start the Streamlit UI (second terminal)
+uv run streamlit run ui/app.py --server.headless true
+
+# 5. Run the test suite
+uv run pytest
+```
+
+The UI opens at `http://localhost:8501`. OpenAPI docs are at `http://localhost:8000/docs`.
+
+> Note: manuals are not included (copyright). Run `make download` to fetch them locally before
+> ingesting. The index is not included in the repo for the same reason.
+
+---
+
+## Observability
+
+Query tracing with OpenTelemetry and Arize Phoenix. Each `/ask` request emits a span tree:
+`ask` (root) > `retrieve` > `generate` > `check_citations`, with attributes like
+`retrieval.top_score`, `llm.model`, and `faultlens.abstained`.
 
 ```bash
 docker compose up -d phoenix
 ```
 
+Phoenix UI at `http://localhost:6006`.
+
 ![Arize Phoenix trace showing ask, retrieve, generate and check_citations spans](docs/phoenix_trace.png)
+
+---
+
+## Stack
+
+| Layer | Tool | Why |
+|---|---|---|
+| Ingestion | Docling + Qwen2.5-VL 7B | Multimodal PDF parsing (figures, tables, prose) |
+| Embedding | FastEmbed bge-base-en-v1.5 + BM25 | Hybrid retrieval; BM25 wins on error codes |
+| Vector store | Qdrant | Local Docker; free; supports hybrid search |
+| Reranker | bge-reranker-base | Cross-encoder; biggest single Recall gain |
+| Generation | Qwen2.5 3B via Ollama | Free, local, instruction-tuned, structured JSON |
+| API | FastAPI | Typed, easy to test |
+| UI | Streamlit | Rapid prototype, feedback capture |
+| Eval | Ragas + local judge | No OpenAI; Qwen2.5 3B as judge (86 % human agreement) |
+| Tracing | OpenTelemetry + Arize Phoenix | Span tree per query, free local instance |
+
+Local hardware: Intel Core i5-14600K, 15 GB RAM, AMD Radeon RX 6750 XT (12 GB VRAM).
+Measured: qwen2.5:3b at 60-134 tokens/s, qwen2.5vl:7b at ~75 tokens/s via ROCm.
+
+---
+
+## What is next
+
+- Lower abstain threshold to raise recall (currently 0.343) without hurting precision (currently 1.000)
+- Improve citation accuracy with constrained decoding or post-processing
+- v2: Viessmann heat pump manuals (German + English)
+- Demo video and technical write-up
+
+---
+
+## Project management
+
+This project is managed with one-week Scrum sprints tracked in Vikunja. Claude acts as both
+Scrum Master and pair programmer: running sprint planning, daily standups, and reviews, keeping
+the backlog in sync with Vikunja, and enforcing the Definition of Done. This setup lets a
+solo developer work at sprint cadence with ceremony discipline and objective velocity tracking.
+
+Sprint log: [`docs/sprint-log.md`](docs/sprint-log.md)
+
+---
 
 ## Data and copyright
 
-Manufacturer manuals are copyrighted by their respective owners and are not included in this repository. Run `make download` to fetch them locally.
+Manufacturer manuals are copyrighted by their respective owners and are not included in this
+repository. Run `make download` to fetch them locally.
