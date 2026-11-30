@@ -45,6 +45,14 @@ make feedback
 
 The OpenAPI docs are available at http://localhost:8000/docs.
 
+To start Arize Phoenix for query tracing (optional, port 6006):
+
+```bash
+docker compose up -d phoenix
+```
+
+![Arize Phoenix trace showing ask, retrieve, generate and check_citations spans](docs/phoenix_trace.png)
+
 ## Data and copyright
 
 Manufacturer manuals are copyrighted by their respective owners and are not included in this repository. Run `make download` to fetch them locally.
