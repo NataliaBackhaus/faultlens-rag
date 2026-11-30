@@ -125,7 +125,8 @@ def ask(body: AskRequest, request: Request):
                 citations=[],
             )
 
-        with tracer.start_as_current_span("generate"):
+        with tracer.start_as_current_span("generate") as span:
+            span.set_attribute("llm.model", llm.text_model)
             answer = generate_answer(llm, body.question, passages)
 
         with tracer.start_as_current_span("check_citations") as span:

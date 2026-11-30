@@ -28,6 +28,7 @@ services:
       - "6006:6006"
     environment:
       - PHOENIX_WORKING_DIR=/phoenix
+      - PHOENIX_ENABLE_AUTH=false
 
 volumes:
   qdrant_data:
