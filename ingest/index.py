@@ -13,9 +13,15 @@ DENSE_MODEL = "BAAI/bge-base-en-v1.5"
 SPARSE_MODEL = "Qdrant/bm25"
 
 
+QDRANT_LOCAL_PATH = "data/qdrant_space"
+
+
 def get_client():
-    client = QdrantClient(url=QDRANT_URL)
-    return client
+    import os
+
+    if os.getenv("SPACE_MODE"):
+        return QdrantClient(path=QDRANT_LOCAL_PATH)
+    return QdrantClient(url=QDRANT_URL)
 
 
 def create_collection(client):

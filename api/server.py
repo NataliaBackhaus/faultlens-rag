@@ -1,5 +1,6 @@
 """FaultLens RAG - FastAPI service."""
 
+import os
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -16,6 +17,8 @@ from generation.llm_client import OllamaClient
 from ingest.index import get_client
 from retrieval.search import retrieve
 from tracing.setup import configure_tracing, tracer
+
+SPACE_MODE = bool(os.getenv("SPACE_MODE"))
 
 # MODEL_TO_DOC maps the human-readable model name from the request to the
 # doc_id used inside Qdrant - needed by wrong_model_abstain.
@@ -36,9 +39,15 @@ MODEL_TO_DOC: dict[str, str] = {
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    configure_tracing()
+    if not SPACE_MODE:
+        configure_tracing()
     app.state.qdrant = get_client()
-    app.state.llm = OllamaClient()
+    if SPACE_MODE:
+        from generation.gemini_client import GeminiClient
+
+        app.state.llm = GeminiClient()
+    else:
+        app.state.llm = OllamaClient()
     yield
 
 
