@@ -52,7 +52,7 @@ def _clients():
         url=os.environ["QDRANT_URL"],
         api_key=os.environ["QDRANT_API_KEY"],
     )
-    llm = GeminiClient()
+    llm = GeminiClient()  # uses GROQ_API_KEY internally
     return qdrant, llm
 
 

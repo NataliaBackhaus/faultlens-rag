@@ -1,4 +1,7 @@
-"""Gemini 1.5 Flash client - used in the Hugging Face Space (CPU, no Ollama)."""
+"""Groq inference client - used in the hosted Space (CPU, no Ollama).
+
+Requires GROQ_API_KEY environment variable (free at console.groq.com).
+"""
 
 import os
 
@@ -6,33 +9,30 @@ import httpx
 
 from generation.llm_client import LLMClient
 
-GEMINI_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
-)
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+MODEL = "llama-3.1-8b-instant"
 
 
 class GeminiClient(LLMClient):
-    """Calls Gemini 1.5 Flash via REST - no SDK dependency needed."""
+    """Calls Groq (llama-3.1-8b-instant) via OpenAI-compatible REST."""
 
-    text_model = "gemini-1.5-flash"
-    vision_model = "gemini-1.5-flash"
+    text_model = MODEL
+    vision_model = MODEL
 
     def __init__(self) -> None:
-        self._api_key = os.environ["GEMINI_API_KEY"]
+        self._api_key = os.environ["GROQ_API_KEY"]
 
     def generate(self, text: str, images=None, json_schema=None) -> str:
-        parts: list[dict] = [{"text": text}]
-
-        payload = {
-            "contents": [{"parts": parts}],
-            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 1024},
-        }
-
         resp = httpx.post(
-            GEMINI_URL,
-            params={"key": self._api_key},
-            json=payload,
+            GROQ_URL,
+            headers={"Authorization": f"Bearer {self._api_key}"},
+            json={
+                "model": MODEL,
+                "messages": [{"role": "user", "content": text}],
+                "temperature": 0.1,
+                "max_tokens": 1024,
+            },
             timeout=60,
         )
         resp.raise_for_status()
-        return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+        return resp.json()["choices"][0]["message"]["content"]
