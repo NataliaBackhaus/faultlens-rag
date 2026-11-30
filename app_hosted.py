@@ -66,7 +66,7 @@ st.set_page_config(
 st.title("⚡ FaultLens")
 st.caption("Inverter fault assistant - ask in plain English or enter an event code.")
 st.info(
-    "Light version - runs with Gemini API. Response time ~5-15 s. "
+    "Light version - runs with Groq API. Response time ~5-15 s. "
     "For the full local version with GPU and tracing see the "
     "[GitHub repo](https://github.com/NataliaBackhaus/faultlens-rag).",
     icon="ℹ️",
