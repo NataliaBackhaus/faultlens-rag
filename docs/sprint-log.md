@@ -2,6 +2,14 @@
 
 Newest entry first. Claude appends one entry per ceremony.
 
+## Sprint 07 · planning · 2026-11-30
+Goal: v1.0 release — instrumentar queries com traces, polir o portfolio e taggear a primeira versao.
+Committed: 10 pts (12.1, 13.1, 13.2, 13.3)
+Carried over: none
+Pulled in from sprint:08: 13.1, 13.2, 13.3
+Stretch: 11.3 (3 pts, nao comprometido)
+Due: 2026-12-04
+
 ## Sprint 06 · review and retro · 2026-11-27
 Goal: API funcional e avaliacao completa.
 Committed: 20 pts · Done: 20 pts · Carry-over: none
