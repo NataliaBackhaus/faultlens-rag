@@ -34,5 +34,6 @@ class GeminiClient(LLMClient):
             },
             timeout=60,
         )
-        resp.raise_for_status()
+        if not resp.is_success:
+            raise RuntimeError(f"Groq {resp.status_code}: {resp.text}")
         return resp.json()["choices"][0]["message"]["content"]
