@@ -10,7 +10,7 @@ import httpx
 from generation.llm_client import LLMClient
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-MODEL = "llama-3.1-8b-instant"
+MODEL = "llama3-8b-8192"
 
 
 class GeminiClient(LLMClient):
