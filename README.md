@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/NataliaBackhaus/faultlens-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/NataliaBackhaus/faultlens-rag/actions/workflows/ci.yml)
 
-[Demo video](https://youtu.be/OmdQ9u8A7Rw) - three cases: code lookup, figure question, wrong-model abstain
+[Demo video](https://youtu.be/OmdQ9u8A7Rw) - three cases: code lookup, figure question, wrong-model abstain | [Live demo](https://faultlens-rag-ms5kbpsttbzcazvgxrzjgd.streamlit.app) (light version, Gemini API)
 
 A solar installer calls the help desk to decode an error code flashing on a rooftop inverter.
 Manufacturer manuals run to 300 pages, mix text with wiring diagrams and LED charts, and differ
