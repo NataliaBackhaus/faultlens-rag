@@ -1,2 +1,3 @@
 date,commit,citation_accuracy,faithfulness,correctness,abstain_precision,abstain_recall
 2026-11-23,ba12b5a,0.4,0.862,0.862,1.0,0.343
+2026-12-01,fabf3b6,0.692,0.877,0.877,1.0,0.514

@@ -1,3 +1,4 @@
+import argparse
 import csv
 import json
 import subprocess
@@ -7,8 +8,14 @@ from pathlib import Path
 from qdrant_client import QdrantClient
 
 from generation.answer import generate_answer
-from generation.guard import check_citations, should_abstain, wrong_model_abstain
+from generation.guard import (
+    check_citations,
+    should_abstain,
+    unknown_code_abstain,
+    wrong_model_abstain,
+)
 from generation.llm_client import OllamaClient
+from retrieval.query import parse_query
 from retrieval.search import retrieve
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
@@ -66,8 +73,16 @@ def run_pipeline(qdrant, llm, question: dict) -> dict:
         }
 
     model = MODEL_TO_DOC.get(question.get("model"))
-    abstain_reason = wrong_model_abstain(passages, model)
-    if abstain_reason:
+    if wrong_model_abstain(passages, model):
+        return {
+            "passages": passages,
+            "answer": None,
+            "abstained": True,
+            "rerank_scores": rerank_scores,
+        }
+
+    parsed = parse_query(question["question"])
+    if unknown_code_abstain(qdrant, parsed.get("error_code"), model):
         return {
             "passages": passages,
             "answer": None,
@@ -128,10 +143,31 @@ def compute_abstain_metrics(results: list[dict], questions: list[dict]) -> tuple
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Run eval pipeline on all questions")
+    parser.add_argument(
+        "--dump-handcheck",
+        metavar="OUTPUT_CSV",
+        help=(
+            "Write generated answers to this CSV for manual labelling. "
+            "Open the file, fill in judge_faithful and judge_correct columns "
+            "(YES/NO/N/A), then append the rows to eval/judge_handcheck.csv."
+        ),
+    )
+    parser.add_argument(
+        "--n",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Limit to the first N questions (useful for quick checks)",
+    )
+    args = parser.parse_args()
+
     qdrant = QdrantClient(host="localhost", port=6333)
     llm = OllamaClient()
 
     questions = load_questions()
+    if args.n:
+        questions = questions[: args.n]
     results = []
 
     for i, q in enumerate(questions, 1):
@@ -148,6 +184,7 @@ def main():
         if not pipeline_out["abstained"] and pipeline_out["answer"]:
             answer = pipeline_out["answer"]
             result["citation_accuracy"] = citation_accuracy(answer, q)
+            result["generated_diagnosis"] = answer.get("diagnosis", "")
 
             if q["gold_doc"] is not None:
                 faithful, correct = judge_answer(llm, pipeline_out["passages"], q, answer)
@@ -166,6 +203,41 @@ def main():
     print(f"correctness       : {sum(correct_scores) / len(correct_scores):.3f}")
     print(f"abstain_precision : {abstain_p:.3f}")
     print(f"abstain_recall    : {abstain_r:.3f}")
+
+    if args.dump_handcheck:
+        dump_path = Path(args.dump_handcheck)
+        with open(dump_path, "w", newline="") as f:
+            fieldnames = [
+                "id",
+                "type",
+                "abstained",
+                "judge_faithful",
+                "judge_correct",
+                "gold",
+                "generated",
+            ]
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            for r, q in zip(results, questions):
+                if r["abstained"] or "correct" not in r:
+                    continue
+                writer.writerow(
+                    {
+                        "id": q["id"],
+                        "type": q["type"],
+                        "abstained": "False",
+                        "judge_faithful": "",
+                        "judge_correct": "",
+                        "gold": q.get("gold_answer", ""),
+                        "generated": r.get("generated_diagnosis", ""),
+                    }
+                )
+        print(f"\nHandcheck candidates written to {dump_path}")
+        print(
+            "Fill in judge_faithful and judge_correct (YES/NO), "
+            "then append to eval/judge_handcheck.csv"
+        )
+        return
 
     commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip()
     row = {

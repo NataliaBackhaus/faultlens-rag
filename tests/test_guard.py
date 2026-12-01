@@ -1,4 +1,11 @@
-from generation.guard import check_citations, should_abstain, wrong_model_abstain
+from unittest.mock import MagicMock, patch
+
+from generation.guard import (
+    check_citations,
+    should_abstain,
+    unknown_code_abstain,
+    wrong_model_abstain,
+)
 
 PASSAGES = [
     {"doc_id": "sma_sunnyboy_hf_2-3kw", "page": 42, "record_type": "table_row", "text": "34 | ..."},
@@ -120,6 +127,34 @@ def test_wrong_model_abstain_mixed_passages_no_abstain():
     ]
     result = wrong_model_abstain(passages, queried_model="sma_sunnyboy_hf_2-3kw")
     assert result is None
+
+
+# --- unknown_code_abstain ---
+
+
+def test_unknown_code_abstain_no_error_code():
+    assert unknown_code_abstain(MagicMock(), None, "sma_sunnyboy_hf_2-3kw") is False
+
+
+def test_unknown_code_abstain_no_doc_id():
+    assert unknown_code_abstain(MagicMock(), "9", None) is False
+
+
+def test_unknown_code_abstain_code_not_in_index():
+    client = MagicMock()
+    with patch("generation.guard.exact_code_lookup", return_value=[]):
+        result = unknown_code_abstain(client, "9", "sma_sunnyboy_hf_2-3kw")
+    assert result is True
+
+
+def test_unknown_code_abstain_code_exists_in_index():
+    client = MagicMock()
+    with patch(
+        "generation.guard.exact_code_lookup",
+        return_value=[{"code": "9", "doc_id": "sma_sunnyboy_hf_2-3kw"}],
+    ):
+        result = unknown_code_abstain(client, "9", "sma_sunnyboy_hf_2-3kw")
+    assert result is False
 
 
 def test_wrong_model_abstain_returns_most_frequent_other_model():

@@ -90,12 +90,16 @@ risk in the current system.
 I ran a systematic ablation across five configurations on 100 questions (50 error-code lookups,
 15 figure questions, 20 wrong-model traps, 15 unanswerable questions). The results surprised me.
 
-| Configuration | Recall@10 | MRR |
-|---|---|---|
-| Dense only (bge-base-en-v1.5) | 0.200 | 0.089 |
-| BM25 only | 0.320 | 0.117 |
-| Hybrid BM25 + dense (k=20) | 0.260 | 0.112 |
-| Hybrid + bge-reranker-base | 0.520 | 0.438 |
+The 35 wrong-model and unanswerable questions have no gold document - they test the abstain
+behavior, not retrieval. By definition they always contribute Recall=0, so I report both metrics:
+Recall@10 on all 100 questions and Recall@10 on the 65 answerable questions only.
+
+| Configuration | Recall@10 (all 100) | Recall@10 (65 answerable) | MRR |
+|---|---|---|---|
+| Dense only (bge-base-en-v1.5) | 0.200 | 0.308 | 0.089 |
+| BM25 only | 0.320 | 0.492 | 0.117 |
+| Hybrid BM25 + dense (k=20) | 0.260 | 0.400 | 0.112 |
+| Hybrid + bge-reranker-base | 0.520 | 0.800 | 0.438 |
 
 BM25 outperformed dense retrieval by 60 percent on recall@10. The reason is domain-specific: error
 codes are exact lexical tokens. "Event 34", "Waiting time active", "Insulation resistance fault" are
@@ -108,33 +112,43 @@ prefetch budget. The dense signal added noise that diluted the BM25 signal. I ex
 so this was the most counterintuitive finding of the project. It suggests that domain-specific
 vocabulary matters more than semantic generalization for retrieval on technical manuals.
 
-The reranker (bge-reranker-base, a cross-encoder) was the single largest improvement: it doubled
-Recall@10 from 0.26 to 0.52 and nearly quadrupled MRR from 0.11 to 0.44 when applied on top of the
-hybrid candidates. The cross-encoder reads the full (query, passage) pair jointly, which allows it
-to detect subtle matches - a question about "overtemperature" and a passage about "heat dissipation"
-- that BM25 alone would miss. The two-stage pipeline (fast BM25 for candidates, expensive cross-
-encoder for reranking) is slower than BM25 alone but the quality improvement is worth it.
+The reranker (bge-reranker-base, a cross-encoder) was the single largest improvement: it raised
+Recall@10 from 0.26 to 0.52 (all questions) and from 0.40 to 0.80 (answerable questions), while
+nearly quadrupling MRR from 0.11 to 0.44. The cross-encoder reads the full (query, passage) pair
+jointly, which allows it to detect subtle matches - a question about "overtemperature" and a passage
+about "heat dissipation" - that BM25 alone would miss. The two-stage pipeline (fast BM25 for
+candidates, expensive cross-encoder for reranking) is slower than BM25 alone but the quality
+improvement is worth it. The final pipeline retrieves the correct passage in 80% of answerable
+questions.
 
-For answer quality, a local judge (Qwen2.5 3B, verified at 86 percent human agreement on 20 samples)
-scored faithfulness at 0.86 and correctness at 0.86. Citation accuracy was 0.40 - significantly
-lower. The model answers correctly but often omits or mis-formats the page number citation. This is
-a known weakness of small instruction-tuned models on structured JSON output with citation
-constraints; constrained decoding or a post-processing step would likely fix it.
+For answer quality, a local Qwen2.5 3B judge scored faithfulness at 0.88 and correctness at 0.88.
+Citation accuracy rose from 0.40 to 0.69 after a prompt architecture fix: the model now outputs
+only a passage index ([1], [2]) and the server resolves it to doc_id and page from metadata.
+Abstain recall rose from 0.34 to 0.51 after adding a deterministic lookup that checks whether the
+queried error code exists in the index before calling the LLM.
+
+A word on judge reliability: I validated the 3B judge on 65 labelled examples and compared it
+against a larger judge (Groq 27B). Both showed weak agreement with human labels - the 3B at 50%
+and the 27B at 43%, both near random. The root cause is a rubric gap: the judges accept an answer
+if the main diagnosis is correct, while human reviewers also require the recommended action. I
+would fix this in v1.1 with an explicit rubric (diagnosis correct AND action present), which would
+make the judge reliable enough to track in CI. The LLM-judged faithfulness and correctness numbers
+should be read as directional estimates, not precise measurements.
 
 ## What I would do next
 
-The two metrics I would prioritize for v1.1 are abstain recall (currently 0.34) and citation
-accuracy (0.40).
+The two metrics I would prioritize for v1.1 are abstain recall (currently 0.51, up from 0.34) and
+judge reliability.
 
 For abstain recall, the fix is calibrating the score threshold using the wrong-model and unanswerable
 questions in the eval set as a held-out calibration set. The current threshold is a constant I chose
-by inspection; a threshold tuned on labelled examples would likely recover most of the 0.66 abstain
-recall gap without hurting precision.
+by inspection; a threshold tuned on labelled examples would likely recover most of the remaining gap
+without hurting precision (currently 1.00).
 
-For citation accuracy, the most practical fix is post-processing: after the LLM generates the JSON
-response, extract the citation strings with a regex, verify that the referenced page exists in the
-Qdrant payload, and correct or drop citations that do not match. This does not require a better model,
-only a deterministic verification step.
+For judge reliability, the fix is an explicit two-part rubric: (1) is the diagnosis correct? (2) is
+the recommended action present? A judge that checks both parts separately would agree with human
+reviewers far more consistently than the current open-ended prompt, and would be reliable enough to
+track regressions in CI.
 
 For v2, the plan is to extend the system to Viessmann heat pump manuals, which are available in both
 German and English. The chunker, retrieval, and reranker are language-agnostic; the main engineering

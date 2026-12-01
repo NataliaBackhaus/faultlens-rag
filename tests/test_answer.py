@@ -1,7 +1,7 @@
 import json
 from unittest.mock import MagicMock
 
-from generation.answer import build_prompt, generate_answer
+from generation.answer import _resolve_citations, _sort_passages, build_prompt, generate_answer
 
 PASSAGES = [
     {
@@ -35,7 +35,7 @@ FIXED_RESPONSE = {
     "causes": ["Grid voltage above limit"],
     "steps": ["Check AC terminals", "Contact grid operator"],
     "safety": ["Disconnect AC and DC before servicing"],
-    "citations": ["[1] sma_sunnyboy_hf_2-3kw p.41", "[2] sma_sunnyboy_hf_2-3kw p.42"],
+    "citations": ["[1]", "[2]"],
 }
 
 QUESTIONS = [
@@ -72,10 +72,12 @@ def test_build_prompt_safety_passage_comes_first():
     assert warning_pos < table_pos
 
 
-def test_build_prompt_includes_doc_and_page():
+def test_build_prompt_excludes_doc_id_from_passages():
     prompt = build_prompt("What does event 34 mean?", PASSAGES)
-    assert "sma_sunnyboy_hf_2-3kw" in prompt
-    assert "p.42" in prompt
+    # doc_id and page must not appear in the passages block so the model
+    # cannot copy them - resolution happens server-side from metadata
+    assert "sma_sunnyboy_hf_2-3kw" not in prompt
+    assert "p.42" not in prompt
 
 
 def test_build_prompt_numbers_passages():
@@ -150,6 +152,44 @@ def test_generate_answer_passes_image_for_figure_passage(tmp_path, monkeypatch):
     _, kwargs = client.generate.call_args
     assert kwargs.get("images") is not None
     assert len(kwargs["images"]) == 1
+
+
+def test_generate_answer_citations_resolved_from_metadata():
+    # Safety passage (p.41) sorts first -> [1]; table row (p.42) -> [2]
+    response = {**FIXED_RESPONSE, "citations": ["[1]", "[2]"]}
+    client = _make_client(response)
+    result = generate_answer(client, QUESTIONS[0], PASSAGES)
+    assert result["citations"] == [
+        "[1] sma_sunnyboy_hf_2-3kw p.41",
+        "[2] sma_sunnyboy_hf_2-3kw p.42",
+    ]
+
+
+def test_generate_answer_citations_out_of_range_dropped():
+    response = {**FIXED_RESPONSE, "citations": ["[1]", "[99]"]}
+    client = _make_client(response)
+    result = generate_answer(client, QUESTIONS[0], PASSAGES)
+    assert len(result["citations"]) == 1
+    assert result["citations"][0].startswith("[1]")
+
+
+def test_generate_answer_citations_deduplicated():
+    response = {**FIXED_RESPONSE, "citations": ["[1]", "[1]", "[2]"]}
+    client = _make_client(response)
+    result = generate_answer(client, QUESTIONS[0], PASSAGES)
+    assert len(result["citations"]) == 2
+
+
+def test_resolve_citations_empty_input():
+    assert _resolve_citations([], PASSAGES) == []
+
+
+def test_resolve_citations_index_format():
+    ordered = _sort_passages(PASSAGES)
+    result = _resolve_citations(["[2]"], ordered)
+    assert len(result) == 1
+    assert result[0].startswith("[2]")
+    assert "sma_sunnyboy_hf_2-3kw" in result[0]
 
 
 def test_generate_answer_snapshot_structure():

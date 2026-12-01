@@ -1,3 +1,18 @@
+from retrieval.search import exact_code_lookup
+
+
+def unknown_code_abstain(client, error_code: str | None, doc_id: str | None) -> bool:
+    """Returns True when error_code has no indexed rows for doc_id.
+
+    This catches wrong-model traps where the retriever returns a nearby code
+    from the correct manual (e.g. Event 8 when asked for Event 9) and the
+    reranker scores it high - a threshold check cannot distinguish that case.
+    """
+    if not error_code or not doc_id:
+        return False
+    return len(exact_code_lookup(client, error_code, doc_id)) == 0
+
+
 def check_citations(answer: dict, passages: list[dict]) -> dict:
     filtered_citations = []
     valid = {(p["doc_id"], p["page"]) for p in passages}

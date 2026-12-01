@@ -47,7 +47,11 @@ def test_ask_citation_url_has_correct_format(api_client):
     client, _ = api_client
     resp = client.post("/ask", json={"question": "Event 34 on SB 2500HF?", "model": "SB 2500HF"})
     url = resp.json()["citations"][0]["page_image_url"]
-    assert url.startswith("/pages/sma_sunnyboy_hf_2-3kw/68")
+    # URL is built from retrieved passage metadata, not from LLM output
+    assert url.startswith("/pages/")
+    parts = url.split("/")
+    assert len(parts) == 4  # ['', 'pages', 'doc_id', 'page_number']
+    assert int(parts[3]) > 0
 
 
 # ---------------------------------------------------------------------------

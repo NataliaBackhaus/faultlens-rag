@@ -12,9 +12,15 @@ from api.models import AskRequest, AskResponse, Citation, FeedbackRequest
 from api.page_image import PAGES_DIR, annotate_page
 from feedback.store import save_feedback
 from generation.answer import generate_answer
-from generation.guard import check_citations, should_abstain, wrong_model_abstain
+from generation.guard import (
+    check_citations,
+    should_abstain,
+    unknown_code_abstain,
+    wrong_model_abstain,
+)
 from generation.llm_client import OllamaClient
 from ingest.index import get_client
+from retrieval.query import parse_query
 from retrieval.search import retrieve
 from tracing.setup import configure_tracing, tracer
 
@@ -124,6 +130,20 @@ def ask(body: AskRequest, request: Request):
         if wrong_model_abstain(passages, doc_id):
             root.set_attribute("faultlens.abstained", True)
             root.set_attribute("faultlens.abstain_reason", "wrong_model")
+            return AskResponse(
+                trace_id=trace_id,
+                abstained=True,
+                diagnosis="",
+                causes=[],
+                steps=[],
+                safety=[],
+                citations=[],
+            )
+
+        parsed = parse_query(body.question)
+        if unknown_code_abstain(qdrant, parsed.get("error_code"), doc_id):
+            root.set_attribute("faultlens.abstained", True)
+            root.set_attribute("faultlens.abstain_reason", "unknown_code")
             return AskResponse(
                 trace_id=trace_id,
                 abstained=True,

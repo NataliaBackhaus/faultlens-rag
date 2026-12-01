@@ -16,7 +16,7 @@ MOCK_ANSWER = {
     "causes": ["DC input voltage too high"],
     "steps": ["Disconnect PV array"],
     "safety": ["WARNING: Disconnect before servicing"],
-    "citations": ["[1] sma_sunnyboy_hf_2-3kw p.68"],
+    "citations": ["[1]"],
 }
 
 

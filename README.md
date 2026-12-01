@@ -11,43 +11,52 @@ reattempt on the roof. FaultLens RAG takes the inverter model and error code, se
 indexed manuals (including figures), and returns the diagnosis with the exact page cited.
 
 v1 covers SMA Sunny Boy HF/TL and Fronius Symo inverters (English manuals). v2 adds Viessmann
-heat pumps. The entire stack is free and open-source: no API keys, no paid services.
+heat pumps. The entire stack is free and open-source. The local version needs no API keys; the hosted demo uses a free Groq API key.
 
 ---
 
 ## Results
 
 Eval set: 100 questions across four categories - code lookup, figure questions, wrong-model traps,
-and unanswerable queries. Retrieval metrics are averaged across all 100; wrong-model and
-unanswerable questions contribute Recall=0 and MRR=0 (no gold document exists for them).
+and unanswerable queries. The 35 wrong-model and unanswerable questions have no gold document and
+contribute Recall=0 by definition (they test the abstain behavior, not retrieval). Metrics are
+reported both ways for transparency.
 
 ### Retrieval ablation
 
-| Configuration | Recall@10 | MRR |
-|---|---|---|
-| BM25 only | 0.320 | 0.117 |
-| Dense only (bge-base-en-v1.5) | 0.200 | 0.089 |
-| Hybrid BM25 + dense (k=20) | 0.260 | 0.112 |
-| **Hybrid + bge-reranker-base** | **0.520** | **0.438** |
+| Configuration | Recall@10 (all 100) | Recall@10 (65 answerable) | MRR |
+|---|---|---|---|
+| BM25 only | 0.320 | 0.492 | 0.117 |
+| Dense only (bge-base-en-v1.5) | 0.200 | 0.308 | 0.089 |
+| Hybrid BM25 + dense (k=20) | 0.260 | 0.400 | 0.112 |
+| **Hybrid + bge-reranker-base** | **0.520** | **0.800** | **0.438** |
 
-BM25 beats dense on this domain because error codes are exact lexical tokens ("Event 34",
-"Waiting time active"). The cross-encoder reranker doubles Recall@10 and nearly quadruples MRR -
-the single largest improvement in the pipeline.
+The final pipeline retrieves the correct passage in 80% of answerable questions. BM25 beats dense
+on this domain because error codes are exact lexical tokens ("Event 34", "Waiting time active").
+The cross-encoder reranker doubles Recall@10 and nearly quadruples MRR - the single largest
+improvement in the pipeline.
 
-### Answer quality (Qwen2.5 3B judge, 100 questions, 2026-11-23)
+### Answer quality (Qwen2.5 3B judge, 100 questions, 2026-12-01)
 
 | Metric | Value |
 |---|---|
-| Faithfulness | 0.862 |
-| Correctness | 0.862 |
-| Citation accuracy | 0.400 |
+| Faithfulness | 0.877 |
+| Correctness | 0.877 |
+| Citation accuracy | 0.692 |
 | Abstain precision | 1.000 |
-| Abstain recall | 0.343 |
+| Abstain recall | 0.514 |
 
-Citation accuracy is the main gap: the model often answers correctly but omits or mis-formats
-the page number. Abstain precision is perfect (never refuses an answerable question), but
-abstain recall is low - the reranker scores on wrong-model passages are still high enough to
-pass the threshold roughly half the time.
+Citation accuracy jumped from 0.40 to 0.69 after moving citation resolution server-side: the
+model now outputs only an index (`[1]`) and the server fills in the doc_id and page from
+passage metadata. Abstain recall rose from 0.34 to 0.51 after adding a deterministic check
+that the queried error code exists in the index before calling the LLM.
+
+**Judge reliability caveat.** Faithfulness and correctness are scored by the same Qwen2.5 3B
+that generates the answers. Validation on 65 labelled examples shows the 3B judge agrees with
+human labels only 50% of the time - essentially random. A larger judge (Groq 27B) showed
+similar disagreement (43%). The root cause is an underspecified rubric: both judges tend to
+accept an answer if the main diagnosis is present, while human reviewers also require the
+recommended action. These LLM-judged metrics should be treated as directional, not precise.
 
 Full report with sprint-by-sprint evolution: [`docs/results.md`](docs/results.md).
 
@@ -162,16 +171,27 @@ Measured: qwen2.5:3b at 60-134 tokens/s, qwen2.5vl:7b at ~75 tokens/s via ROCm.
 - Lower abstain threshold to raise recall (currently 0.343) without hurting precision (currently 1.000)
 - Improve citation accuracy with constrained decoding or post-processing
 - v2: Viessmann heat pump manuals (German + English)
-- Demo video and technical write-up
 
 ---
 
-## Project management
+## How this was built
 
-This project is managed with one-week Scrum sprints tracked in Vikunja. Claude acts as both
-Scrum Master and pair programmer: running sprint planning, daily standups, and reviews, keeping
-the backlog in sync with Vikunja, and enforcing the Definition of Done. This setup lets a
-solo developer work at sprint cadence with ceremony discipline and objective velocity tracking.
+I built FaultLens RAG with Claude Code as an AI collaborator in two roles:
+
+- **Architect:** Claude evaluated architecture options (two-stage retrieval,
+  model-scoped index, local-first stack); I made the final calls.
+- **Scrum Master:** Claude organized the work into one-week sprints, running
+  planning, standups and reviews, keeping the backlog in sync with Vikunja and
+  enforcing the Definition of Done.
+
+I wrote the implementation, built and labeled the 100-question eval set, ran
+the ablations and debugged the failures they exposed. Commits Claude
+co-authored are marked as such.
+
+The evaluation changed parts of the original plan: hybrid retrieval was
+expected to win, but BM25 alone beat it - error codes are exact lexical tokens,
+so semantic generalization adds noise. The reranker turned out to be the
+biggest single gain, doubling Recall@10 on its own.
 
 Sprint log: [`docs/sprint-log.md`](docs/sprint-log.md)
 

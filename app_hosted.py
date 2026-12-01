@@ -13,7 +13,13 @@ from qdrant_client import QdrantClient
 
 from generation.answer import generate_answer
 from generation.gemini_client import GeminiClient
-from generation.guard import check_citations, should_abstain, wrong_model_abstain
+from generation.guard import (
+    check_citations,
+    should_abstain,
+    unknown_code_abstain,
+    wrong_model_abstain,
+)
+from retrieval.query import parse_query
 from retrieval.search import retrieve
 
 MODELS = [
@@ -101,6 +107,14 @@ if submitted and question.strip():
 
             doc_id = MODEL_TO_DOC.get(model_value)
             if wrong_model_abstain(passages, doc_id):
+                st.warning(
+                    "I could not find a reliable answer for this query in the available manuals. "
+                    "Please check the event code and inverter model, or consult the full manual."
+                )
+                st.stop()
+
+            parsed = parse_query(question)
+            if unknown_code_abstain(qdrant, parsed.get("error_code"), doc_id):
                 st.warning(
                     "I could not find a reliable answer for this query in the available manuals. "
                     "Please check the event code and inverter model, or consult the full manual."
