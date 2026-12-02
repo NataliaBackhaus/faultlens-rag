@@ -135,6 +135,42 @@ would fix this in v1.1 with an explicit rubric (diagnosis correct AND action pre
 make the judge reliable enough to track in CI. The LLM-judged faithfulness and correctness numbers
 should be read as directional estimates, not precise measurements.
 
+## 5. ColQwen2 visual retrieval: a hypothesis that did not hold
+
+After completing the pipeline, I ran one more experiment. The figure-question results (Recall@10 =
+0.80 on answerable questions overall) looked good, but I suspected caption-based indexing was a
+weak point: the VLM occasionally hallucinates minor details, and a figure whose caption misses a
+key term will never be retrieved. ColQwen2 - a late-interaction visual retrieval model from the
+ColPali family - offered an alternative: skip parsing entirely, embed each page image as a grid of
+~900 patch vectors, and score queries using MaxSim (the same token-level operation ColBERT uses
+for text).
+
+I indexed all 246 pages in a Kaggle GPU notebook (~15 minutes on a P100) and evaluated on the 15
+figure questions:
+
+| Pipeline | Recall@10 (15 figure questions) | Recall@10 (13 answerable) |
+|---|---|---|
+| BM25 + dense + reranker (current) | **0.533** | **0.615** |
+| ColQwen2 (doc_id filter) | 0.467 | 0.538 |
+
+The current pipeline won. The gap is 0.066 overall and 0.077 on answerable questions.
+
+The reason is domain-specific. Inverter manuals are text-heavy even in their figures: LED status
+tables list event numbers and descriptions in small print, wiring diagrams are labelled with
+terminal names, and installation drawings carry numbered callouts. The VLM caption picks up this
+text, and BM25 finds it by exact match. ColQwen2 is better suited to documents where figures are
+genuinely visual - scientific charts, medical images, architectural drawings - where there is no
+text to match against.
+
+One result was not what I expected: unfiltered ColQwen2 (all 246 pages competing) gave the same
+recall as filtered (pages restricted to the queried model's manual). The model retrieved from the
+correct manual without any explicit filter. This suggests the visual style of each manual is
+distinctive enough that the patch embeddings carry model identity information implicitly.
+
+The experiment is worth documenting because it shows the limits of a general hypothesis. ColQwen2
+is a strong retrieval model for many domains; it is just not a better choice than lexical retrieval
+for text-dense technical manuals.
+
 ## What I would do next
 
 The two metrics I would prioritize for v1.1 are abstain recall (currently 0.51, up from 0.34) and

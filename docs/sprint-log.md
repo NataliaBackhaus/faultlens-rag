@@ -2,6 +2,10 @@
 
 Newest entry first. Claude appends one entry per ceremony.
 
+## Sprint 07 · mid-sprint pull-in · 2026-12-01
+Pulled in (Tuesday): 14.1 (5 pts, stretch), 15.1 (3 pts), 15.2 (3 pts)
+Total committed: 21 pts (12.1, 13.1, 13.2, 13.3, 14.1, 15.1, 15.2)
+
 ## Sprint 07 · planning · 2026-11-30
 Goal: v1.0 release — instrumentar queries com traces, polir o portfolio e taggear a primeira versao.
 Committed: 10 pts (12.1, 13.1, 13.2, 13.3)
