@@ -52,6 +52,9 @@ def _make_prose_records(
                 models=doc_meta["models"],
                 firmware=doc_meta["firmware_range"],
                 error_codes=[],
+                device_type=doc_meta.get("device_type"),
+                unit_model=doc_meta.get("unit_model"),
+                controller_model=doc_meta.get("controller_model"),
             )
         )
     return records
@@ -131,6 +134,9 @@ def chunk_document(
                     models=doc_meta["models"],
                     firmware=doc_meta["firmware_range"],
                     error_codes=[],
+                    device_type=doc_meta.get("device_type"),
+                    unit_model=doc_meta.get("unit_model"),
+                    controller_model=doc_meta.get("controller_model"),
                 )
             )
 
@@ -150,6 +156,9 @@ def chunk_document(
                         models=doc_meta["models"],
                         firmware=doc_meta["firmware_range"],
                         error_codes=[cells[0]],
+                        device_type=doc_meta.get("device_type"),
+                        unit_model=doc_meta.get("unit_model"),
+                        controller_model=doc_meta.get("controller_model"),
                     )
                 )
 
@@ -177,6 +186,9 @@ def chunk_document(
                     models=doc_meta["models"],
                     firmware=doc_meta["firmware_range"],
                     error_codes=[],
+                    device_type=doc_meta.get("device_type"),
+                    unit_model=doc_meta.get("unit_model"),
+                    controller_model=doc_meta.get("controller_model"),
                 )
             )
     if current_texts:

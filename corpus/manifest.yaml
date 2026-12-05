@@ -25,6 +25,7 @@ manuals:
   manufacturer: Viessmann
   title: Vitocal 100-S (D5CSHAH)
   document_type: service_instructions
+  device_type: heat_pump
   url: 
     https://www.viessmann-us.com/content/dam/public-brands/ca/pdfs/doc/carrier-odu/vitocal_100_d5cshah_si.pdf/_jcr_content/renditions/original./vitocal_100_d5cshah_si.pdf
 
@@ -33,6 +34,7 @@ manuals:
   manufacturer: Viessmann
   title: Vitocal 200-S (DLCMRB)
   document_type: service_instructions
+  device_type: heat_pump
   url: 
     https://www.viessmann.ca/content/dam/public-brands/ca/pdfs/doc/carrier-odu/vitocal_200_dlcmrb_si.pdf/_jcr_content/renditions/original./vitocal_200_dlcmrb_si.pdf
 
@@ -41,6 +43,7 @@ manuals:
   manufacturer: Viessmann
   title: Vitocal 200-A Controller (Albatros2 Series F RVS61.843)
   document_type: controller_user_manual
+  device_type: heat_pump
   url: 
     https://www.viessmann.co.uk/content/dam/public-brands/gb/pdf/technology-brochures/en/vitocal-200-a-brochures/Vitocal%20200%20A%20controller%20user%20manual.pdf/_jcr_content/renditions/original./Vitocal%20200%20A%20controller%20user%20manual.pdf
   sha256: 25d341fad3b75cf27c142bb67432e5f76faf14364e3da5491bdbd15a87f7b76b

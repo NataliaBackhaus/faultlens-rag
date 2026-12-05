@@ -44,6 +44,9 @@ def create_payload_indexes(client):
         ("firmware", models.PayloadSchemaType.KEYWORD),
         ("record_type", models.PayloadSchemaType.KEYWORD),
         ("error_codes", models.PayloadSchemaType.KEYWORD),
+        ("device_type", models.PayloadSchemaType.KEYWORD),
+        ("unit_model", models.PayloadSchemaType.KEYWORD),
+        ("controller_model", models.PayloadSchemaType.KEYWORD),
     ]:
         client.create_payload_index(
             collection_name=COLLECTION_NAME,

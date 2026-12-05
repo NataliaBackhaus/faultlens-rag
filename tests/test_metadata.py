@@ -93,3 +93,39 @@ def test_narrow_normalizes_separators():
 def test_normalize_strips_spaces_hyphens_dots():
     assert _normalize("SB-2500HF") == _normalize("SB 2500HF")
     assert _normalize("SB.2500HF") == _normalize("sb2500hf")
+
+
+def test_manufacturer_viessmann():
+    elements = [make_element("Viessmann Vitocal 100-S Service Instructions")]
+    result = extract_with_regex(elements)
+    assert result["manufacturer"] == "Viessmann"
+
+
+def test_product_family_vitocal():
+    elements = [make_element("Vitocal 200-S Installation Manual")]
+    result = extract_with_regex(elements)
+    assert result["product_family"] == "Vitocal"
+
+
+def test_device_type_heat_pump():
+    elements = [make_element("Vitocal 100-S Service Instructions")]
+    result = extract_with_regex(elements)
+    assert result["device_type"] == "heat_pump"
+
+
+def test_device_type_inverter():
+    elements = [make_element("SMA Sunny Boy 2500HF Installation Manual")]
+    result = extract_with_regex(elements)
+    assert result["device_type"] == "inverter"
+
+
+def test_unit_model_extracted():
+    elements = [make_element("Vitocal 200-S heat pump outdoor unit")]
+    result = extract_with_regex(elements)
+    assert result["unit_model"] == "Vitocal 200-S"
+
+
+def test_controller_model_rvs():
+    elements = [make_element("Heat pump controller RVS61.843 Albatros2")]
+    result = extract_with_regex(elements)
+    assert result["controller_model"] == "RVS61.843"

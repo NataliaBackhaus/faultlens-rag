@@ -67,6 +67,18 @@ def test_resolve_empty_string_returns_none():
     assert resolve("", ALIASES) is None
 
 
+def test_resolve_vitocal_100s():
+    assert resolve("Vitocal 100-S", ALIASES) == "viessmann_vitocal_100s"
+
+
+def test_resolve_vitocal_200s():
+    assert resolve("Vitocal 200-S", ALIASES) == "viessmann_vitocal_200s"
+
+
+def test_resolve_vitocal_controller_rvs():
+    assert resolve("RVS61.843", ALIASES) == "viessmann_vitocal_200a_controller"
+
+
 # --- parse_version ---
 
 

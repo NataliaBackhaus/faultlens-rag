@@ -41,6 +41,7 @@ def main():
         elements = json.loads(parsed_path.read_text())["elements"]
         metadata = extract_metadata(elements)
         metadata["doc_id"] = doc_id
+        metadata["device_type"] = manual.get("device_type", "inverter")
         records = chunk_document(elements, metadata, figure_descriptions)
         upsert_records(client, records)
         print(f"{doc_id}: {len(records)} records indexed")

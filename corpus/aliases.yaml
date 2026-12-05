@@ -88,3 +88,31 @@ fronius_symo_10-20kw:
   - "FroniusSymo15"
   - "FroniusSymo17"
   - "FroniusSymo20"
+
+viessmann_vitocal_100s:
+  aliases:
+  - "Vitocal 100-S"
+  - "Vitocal100-S"
+  - "Vitocal 100S"
+  - "Vitocal100S"
+  - "100-S"
+  - "D5CSHAH"
+
+viessmann_vitocal_200s:
+  aliases:
+  - "Vitocal 200-S"
+  - "Vitocal200-S"
+  - "Vitocal 200S"
+  - "Vitocal200S"
+  - "200-S"
+  - "DLCMRB"
+
+viessmann_vitocal_200a_controller:
+  aliases:
+  - "Vitocal 200-A controller"
+  - "Vitocal200-A controller"
+  - "RVS61.843"
+  - "Albatros2"
+  - "Albatros 2"
+  - "Vitocal 200-A"
+  - "Vitocal200-A"

@@ -1,12 +1,15 @@
 import json
 import re
 
-MANUFACTURERS = ["SMA", "Fronius"]
-FAMILIES = ["Sunny Boy", "Symo", "SYMO", "SB", "Tripower"]
+MANUFACTURERS = ["SMA", "Fronius", "Viessmann"]
+FAMILIES = ["Sunny Boy", "Symo", "SYMO", "SB", "Tripower", "Vitocal"]
+HEAT_PUMP_FAMILIES = {"Vitocal"}
 MODEL_TABLE_HEADERS = {"model", "type", "device", "applies to", "valid for", "inverter"}
 
 MODEL_PATTERN = re.compile(r"\b[A-Z]{1,5}[-\s]?\d+[\d.\-]*[A-Z0-9\-]*\b")
 REVISION_PATTERN = re.compile(r"[Rr]ev(?:ision)?\.?\s*([\d.]+)")
+UNIT_MODEL_PATTERN = re.compile(r"Vitocal\s+\d{3}[-\s]?[A-Z]?")
+CONTROLLER_MODEL_PATTERN = re.compile(r"RVS\d+\.\d+|Vitotronic\s*\d+\s*\w*")
 
 
 def extract_with_regex(elements: list[dict]) -> dict:
@@ -17,6 +20,9 @@ def extract_with_regex(elements: list[dict]) -> dict:
         "models": [],
         "firmware_range": None,
         "revision": None,
+        "device_type": None,
+        "unit_model": None,
+        "controller_model": None,
         "source": "regex",
     }
     early = [e for e in elements if e["page"] <= 5]
@@ -34,8 +40,23 @@ def extract_with_regex(elements: list[dict]) -> dict:
             result["product_family"] = f
             break
 
+    # device_type
+    result["device_type"] = (
+        "heat_pump" if result["product_family"] in HEAT_PUMP_FAMILIES else "inverter"
+    )
+
     # models
     result["models"] = MODEL_PATTERN.findall(text)
+
+    # unit_model (heat pump outdoor unit)
+    match = UNIT_MODEL_PATTERN.search(text)
+    if match:
+        result["unit_model"] = match.group(0).strip()
+
+    # controller_model (Albatros RVS codes or Vitotronic)
+    match = CONTROLLER_MODEL_PATTERN.search(text)
+    if match:
+        result["controller_model"] = match.group(0).strip()
 
     # revision
     match = REVISION_PATTERN.search(text)

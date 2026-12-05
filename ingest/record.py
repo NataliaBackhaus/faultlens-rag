@@ -14,6 +14,9 @@ class Record:
     models: list[str]
     firmware: str | None
     error_codes: list[str]
+    device_type: str | None = None
+    unit_model: str | None = None
+    controller_model: str | None = None
 
     def to_dict(self) -> dict:
         from dataclasses import asdict
