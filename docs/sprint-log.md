@@ -2,6 +2,8 @@
 
 Newest entry first. Claude appends one entry per ceremony.
 
+- 2026-12-05: 15.1 todas as tarefas concluidas - 3 manuais Viessmann no manifest, parsing OK, lista de issues para 15.3; pendente commit + CI; blockers: none
+
 ## Sprint 07 · mid-sprint pull-in · 2026-12-01
 Pulled in (Tuesday): 14.1 (5 pts, stretch), 15.1 (3 pts), 15.2 (3 pts)
 Total committed: 21 pts (12.1, 13.1, 13.2, 13.3, 14.1, 15.1, 15.2)
