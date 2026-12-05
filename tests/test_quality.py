@@ -1,4 +1,9 @@
-from ingest.quality import flag_low_text_pages, flag_missing_metadata, flag_sparse_tables
+from ingest.quality import (
+    _page_ranges,
+    flag_low_text_pages,
+    flag_missing_metadata,
+    flag_sparse_tables,
+)
 
 
 def make_element(type="text", text="", page=1):
@@ -40,3 +45,23 @@ def test_flag_missing_metadata_detects_missing():
 def test_flag_missing_metadata_all_present():
     manuals = [{"id": "doc1", "sha256": "abc"}, {"id": "doc2", "sha256": "def"}]
     assert flag_missing_metadata(manuals) == []
+
+
+def test_page_ranges_contiguous():
+    assert _page_ranges([4, 5, 6, 7]) == [(4, 7)]
+
+
+def test_page_ranges_scattered():
+    assert _page_ranges([2, 6, 7, 25]) == [(2, 2), (6, 7), (25, 25)]
+
+
+def test_page_ranges_single():
+    assert _page_ranges([3]) == [(3, 3)]
+
+
+def test_page_ranges_empty():
+    assert _page_ranges([]) == []
+
+
+def test_page_ranges_deduplicates():
+    assert _page_ranges([5, 5, 6]) == [(5, 6)]

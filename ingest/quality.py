@@ -50,8 +50,25 @@ def flag_missing_metadata(manuals: list[dict]) -> list[str]:
     return [m["id"] for m in manuals if not m.get("sha256")]
 
 
+def _page_ranges(pages: list[int]) -> list[tuple[int, int]]:
+    """Group a list of page numbers into minimal contiguous ranges."""
+    if not pages:
+        return []
+    sorted_pages = sorted(set(pages))
+    ranges = []
+    start = end = sorted_pages[0]
+    for p in sorted_pages[1:]:
+        if p == end + 1:
+            end = p
+        else:
+            ranges.append((start, end))
+            start = end = p
+    ranges.append((start, end))
+    return ranges
+
+
 def reparse_with_ocr(manual: dict, pages: list[int]) -> list[dict]:
-    """Reparse a manual with OCR and return elements only for flagged pages."""
+    """Reparse flagged pages of a manual with OCR, one range at a time."""
     pdf_path = MANUALS_DIR / f"{manual['id']}.pdf"
 
     pipeline_options = PdfPipelineOptions()
@@ -60,46 +77,48 @@ def reparse_with_ocr(manual: dict, pages: list[int]) -> list[dict]:
         format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)}
     )
 
-    result = converter.convert(str(pdf_path))
-    doc = result.document
-
+    pages_set = set(pages)
     elements = []
-    heading_stack = []
 
-    for item, level in doc.iterate_items():
-        text = getattr(item, "text", "").strip()
+    for start, end in _page_ranges(pages):
+        result = converter.convert(str(pdf_path), page_range=(start, end))
+        doc = result.document
+        heading_stack: list[str] = []
 
-        if isinstance(item, SectionHeaderItem):
-            heading_stack = heading_stack[: level - 1] + [item.text]
-            elem_type = "heading"
-        elif isinstance(item, TableItem):
-            elem_type = "table"
-        elif isinstance(item, PictureItem):
-            elem_type = "figure"
-        elif isinstance(item, (TextItem, ListItem)):
-            elem_type = "text"
-        else:
-            continue
+        for item, level in doc.iterate_items():
+            text = getattr(item, "text", "").strip()
 
-        page, bbox = 1, [0.0, 0.0, 0.0, 0.0]
-        if item.prov:
-            prov = item.prov[0]
-            page = prov.page_no
-            bbox = [prov.bbox.l, prov.bbox.t, prov.bbox.r, prov.bbox.b]
+            if isinstance(item, SectionHeaderItem):
+                heading_stack = heading_stack[: level - 1] + [item.text]
+                elem_type = "heading"
+            elif isinstance(item, TableItem):
+                elem_type = "table"
+            elif isinstance(item, PictureItem):
+                elem_type = "figure"
+            elif isinstance(item, (TextItem, ListItem)):
+                elem_type = "text"
+            else:
+                continue
 
-        if page not in pages:
-            continue
+            page, bbox = start, [0.0, 0.0, 0.0, 0.0]
+            if item.prov:
+                prov = item.prov[0]
+                page = prov.page_no
+                bbox = [prov.bbox.l, prov.bbox.t, prov.bbox.r, prov.bbox.b]
 
-        elements.append(
-            asdict(
-                Element(
-                    type=elem_type,
-                    text=text,
-                    page=page,
-                    bbox=bbox,
-                    section_path=" > ".join(heading_stack),
+            if page not in pages_set:
+                continue
+
+            elements.append(
+                asdict(
+                    Element(
+                        type=elem_type,
+                        text=text,
+                        page=page,
+                        bbox=bbox,
+                        section_path=" > ".join(heading_stack),
+                    )
                 )
             )
-        )
 
     return elements
