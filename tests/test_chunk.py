@@ -6,6 +6,7 @@ from unittest import mock
 from ingest.chunk import (
     MAX_CHARS,
     OVERLAP_CHARS,
+    _detect_table_subtype,
     chunk_document,
     chunk_text,
     load_figure_descriptions,
@@ -184,3 +185,86 @@ def test_load_figure_descriptions_parses_jsonl():
         ("sma_test", 1, 153): "LED indicators.",
         ("sma_test", 2, 50): "DC wiring diagram.",
     }
+
+
+# --- _detect_table_subtype ---
+
+
+def test_detect_fault_code_table():
+    text = "| CODE | INQUIRY | INQUIRY DESCRIPTION |\n| --- |\n| 1 | A | B |"
+    assert _detect_table_subtype(text) == "fault_code"
+
+
+def test_detect_fault_code_table_error_keyword():
+    text = "| Error | Description | Action |\n| --- |\n| E01 | Fault | Reset |"
+    assert _detect_table_subtype(text) == "fault_code"
+
+
+def test_detect_parameter_table():
+    text = (
+        "| Operating line | Op. level | Function | Default value |\n"
+        "| --- |\n"
+        "| 1 | 1 | Heating | 20 |"
+    )
+    assert _detect_table_subtype(text) == "parameter"
+
+
+def test_detect_procedure_table():
+    text = "| Part Name | Procedures | Qty |\n| --- |\n| Fan | Remove 4 screws | 1 |"
+    assert _detect_table_subtype(text) == "procedure"
+
+
+def test_detect_generic_table():
+    text = "| Specification | Value |\n| --- |\n| Voltage | 230V |"
+    assert _detect_table_subtype(text) == "generic"
+
+
+def test_detect_empty_text_returns_generic():
+    assert _detect_table_subtype("") == "generic"
+
+
+# --- table subtype routing in chunk_document ---
+
+_HP_META = {
+    "doc_id": "viessmann_vitocal_100s",
+    "manufacturer": "Viessmann",
+    "models": ["Vitocal 100-S"],
+    "firmware_range": None,
+    "revision": None,
+    "device_type": "heat_pump",
+    "unit_model": None,
+    "controller_model": None,
+}
+
+
+def test_fault_code_table_produces_table_rows():
+    text = "| CODE | INQUIRY | DESCRIPTION |\n| --- |\n| 1 | Check sensor | Sensor fault |"
+    elems = [make_elem("table", text)]
+    records = chunk_document(elems, _HP_META)
+    types = [r.record_type for r in records]
+    assert "table" in types
+    assert "table_row" in types
+
+
+def test_parameter_table_produces_parameter_rows():
+    text = "| Operating line | Function | Default |\n| --- |\n| 1 | Heating mode | Auto |"
+    elems = [make_elem("table", text)]
+    records = chunk_document(elems, _HP_META)
+    types = [r.record_type for r in records]
+    assert "table" in types
+    assert "parameter_row" in types
+    assert "table_row" not in types
+
+
+def test_procedure_table_produces_only_table_record():
+    text = "| Part Name | Procedures |\n| --- |\n| Fan | Remove screws |"
+    elems = [make_elem("table", text)]
+    records = chunk_document(elems, _HP_META)
+    assert all(r.record_type == "table" for r in records)
+
+
+def test_generic_table_produces_only_table_record():
+    text = "| Specification | Value |\n| --- |\n| Voltage | 230V |"
+    elems = [make_elem("table", text)]
+    records = chunk_document(elems, _HP_META)
+    assert all(r.record_type == "table" for r in records)

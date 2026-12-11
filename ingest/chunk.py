@@ -8,6 +8,34 @@ _FIGURE_DESCRIPTIONS_PATH = Path("data/figure_descriptions.jsonl")
 OVERLAP_CHARS = 200
 WARNING_PREFIXES = ("WARNING", "CAUTION", "DANGER", "NOTE")
 
+_FAULT_CODE_KEYWORDS = {
+    "code",
+    "error",
+    "fault",
+    "malfunction",
+    "inquiry",
+    "display",
+    "press #",
+    "press#",
+}
+_PARAM_KEYWORDS = {"operating line"}
+_PROCEDURE_KEYWORDS = {"part name", "procedures", "procedure"}
+
+
+def _detect_table_subtype(table_text: str) -> str:
+    """Return 'fault_code', 'parameter', 'procedure', or 'generic' based on the header row."""
+    lines = table_text.split("\n")
+    if not lines:
+        return "generic"
+    header = lines[0].lower()
+    if any(kw in header for kw in _PARAM_KEYWORDS):
+        return "parameter"
+    if any(kw in header for kw in _PROCEDURE_KEYWORDS):
+        return "procedure"
+    if any(kw in header for kw in _FAULT_CODE_KEYWORDS):
+        return "fault_code"
+    return "generic"
+
 
 def chunk_text(text: str) -> list[str]:
     if len(text) <= MAX_CHARS:
@@ -122,6 +150,7 @@ def chunk_document(
                 current_texts = []
                 current_section = None
 
+            subtype = _detect_table_subtype(text)
             records.append(
                 Record(
                     doc_id=doc_meta["doc_id"],
@@ -140,27 +169,29 @@ def chunk_document(
                 )
             )
 
-            for line in text.split("\n")[2:]:
-                cells = [c.strip() for c in line.strip().strip("|").split("|")]
-                if not cells or not cells[0].isdigit():
-                    continue
-                records.append(
-                    Record(
-                        doc_id=doc_meta["doc_id"],
-                        record_type="table_row",
-                        text=" | ".join(cells),
-                        page=page,
-                        bbox=bbox,
-                        section_path=section,
-                        manufacturer=doc_meta["manufacturer"],
-                        models=doc_meta["models"],
-                        firmware=doc_meta["firmware_range"],
-                        error_codes=[cells[0]],
-                        device_type=doc_meta.get("device_type"),
-                        unit_model=doc_meta.get("unit_model"),
-                        controller_model=doc_meta.get("controller_model"),
+            if subtype in ("fault_code", "parameter"):
+                row_record_type = "table_row" if subtype == "fault_code" else "parameter_row"
+                for line in text.split("\n")[2:]:
+                    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                    if not cells or not cells[0].isdigit():
+                        continue
+                    records.append(
+                        Record(
+                            doc_id=doc_meta["doc_id"],
+                            record_type=row_record_type,
+                            text=" | ".join(cells),
+                            page=page,
+                            bbox=bbox,
+                            section_path=section,
+                            manufacturer=doc_meta["manufacturer"],
+                            models=doc_meta["models"],
+                            firmware=doc_meta["firmware_range"],
+                            error_codes=[cells[0]],
+                            device_type=doc_meta.get("device_type"),
+                            unit_model=doc_meta.get("unit_model"),
+                            controller_model=doc_meta.get("controller_model"),
+                        )
                     )
-                )
 
         elif etype == "figure":
             if current_texts:

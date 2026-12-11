@@ -2,7 +2,23 @@
 
 Newest entry first. Claude appends one entry per ceremony.
 
-- 2026-12-05: 15.1 todas as tarefas concluidas - 3 manuais Viessmann no manifest, parsing OK, lista de issues para 15.3; pendente commit + CI; blockers: none
+## Sprint 08 · planning · 2026-12-11
+Goal: Primeiro sprint de v2 - parsear tabelas e figuras especificas de heat pump e adicionar roteamento por device_type.
+Committed: 8 pts (15.3, 15.4)
+Carried over: none
+Due: 2026-12-18
+
+## Sprint 07 · review and retro · 2026-12-05
+Goal: v1.0 release - instrumentar queries com traces, polir o portfolio e taggear a primeira versao.
+Committed: 21 pts · Done: 21 pts (16 comprometidos + 5 stretch) · Carry-over: none
+CI: green, eval seed index recall@10 0.520 (sem regressao vs sprint 06).
+Metrics: recall@10 0.520 (unchanged), MRR 0.438 (unchanged) - sem mudancas em retrieval nessa sprint.
+Went well: sprint mais produtiva do projeto; entregou o objetivo v1.0 completo + 2 stories v2 (15.1, 15.2) puxadas no meio.
+To improve: nada identificado.
+Next sprint changes: nenhuma.
+Observer note: velocidade em alta constante (20->21 pts, zero carry-over); 15.2 tem eval de regressao completo pendente quando Qdrant estiver disponivel para rebuild do indice, mas CI seed eval confirma sem regressao. Gate v1.0 atingido - proposto tag v1.0 em ffedfdb (ultimo commit v1 antes de mudancas v2).
+
+- 2026-12-05: 15.1 todas as tarefas concluidas - 3 manuais Viessmann no manifest, parsing OK, lista de issues para 15.3; blockers: none
 
 ## Sprint 07 · mid-sprint pull-in · 2026-12-01
 Pulled in (Tuesday): 14.1 (5 pts, stretch), 15.1 (3 pts), 15.2 (3 pts)
