@@ -1,5 +1,5 @@
 {
-  "commit": "700791b",
+  "commit": "94b4075",
   "date": "2026-12-11",
   "v1": {
     "recall@5": 0.56,
@@ -9,17 +9,17 @@
     "n": 100
   },
   "v2": {
-    "recall@5": 0.711,
-    "recall@10": 0.711,
-    "mrr": 0.606,
-    "wrong_model_rate": 0.089,
-    "n": 45
+    "recall@5": 0.582,
+    "recall@10": 0.582,
+    "mrr": 0.495,
+    "wrong_model_rate": 0.255,
+    "n": 55
   },
   "combined": {
-    "recall@5": 0.6,
-    "recall@10": 0.6,
-    "mrr": 0.495,
-    "wrong_model_rate": 0.283,
-    "n": 150
+    "recall@5": 0.562,
+    "recall@10": 0.562,
+    "mrr": 0.464,
+    "wrong_model_rate": 0.329,
+    "n": 160
   }
 }

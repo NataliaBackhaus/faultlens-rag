@@ -83,38 +83,40 @@ does not threshold them out.
 ## 4. v1 vs v2 domain comparison
 
 Retrieval metrics split by domain after adding the Viessmann heat pump corpus and device-type
-routing (sprint 08). Numbers reflect the punctuation fix applied in the same sprint (trailing
-punctuation stripped from tokenised query words before alias matching).
+routing (sprint 08). Numbers reflect the punctuation fix and the addition of heat pump
+wrong-model trap questions (sprint 09).
 
 v1 questions: 100 inverter questions (SMA and Fronius); includes 20 wrong_model_trap and
 15 unanswerable - these always score Recall=0 and wrong_model_rate=1.0 by design.
-v2 questions: 45 heat pump questions with explicit device_type routing; no abstain questions.
+v2 questions: 55 heat pump questions - 45 answerable code/parameter lookups plus 10
+wrong_model_trap questions (e.g. a Vitocal 200-S code asked against a Vitocal 100-S).
 
-Run 2026-12-11.
+Run 2026-12-11, commit 94b4075.
 
 | Domain | Questions | Recall@5 | MRR | Wrong-model rate |
 |---|---|---|---|---|
 | v1 Inverter | 100 | 0.560 | 0.466 | 0.364 |
-| v2 Heat pump | 45 | 0.711 | 0.606 | 0.089 |
-| Combined | 150 | 0.600 | 0.495 | 0.283 |
+| v2 Heat pump | 55 | 0.582 | 0.495 | 0.255 |
+| Combined | 155 | 0.562 | 0.464 | 0.329 |
 
 **Note on wrong_model_rate.** The metric counts results whose `doc_id` does not match
 `gold_doc`; for wrong_model_trap and unanswerable questions `gold_doc` is None, which
 the metric treats as entirely wrong (rate=1.0). Because v1 has 35 such questions and v2
-has none, the two rates are not directly comparable.
+now has 10, the rates are more comparable than before.
 
 **Analysis.**
-v2 Recall@5 (0.711) is higher than v1 (0.560) for two independent reasons.
-First, the v2 eval questions use the exact display codes from the Viessmann corpus
-(EC 51, PC 40, etc.); BM25 finds them by exact lexical match.
-Second, v2 has no wrong_model_trap or unanswerable questions, so all 45 questions are
-answerable and contribute positively to recall; v1 has 35 questions that contribute Recall=0.
-
-v1 recall at 0.560 is above the pre-v2 baseline of 0.520. The earlier regression from 0.520
+v1 Recall@5 (0.560) is above the pre-v2 baseline of 0.520. The earlier regression from 0.520
 to 0.470 (commit 850138f) was caused by a punctuation bug in the alias resolver: trailing
 "?" attached to the last word of a question (e.g. "SB 2500HF?") prevented model detection,
 leaving 52 of 100 queries without a doc_id filter and letting all three inverter manuals
 compete for every answer. The punctuation fix resolves this.
+
+v2 Recall@5 (0.582) is lower than the initial 0.711 measured before wrong-model traps were
+added. The earlier 0.711 reflected only the 45 answerable questions where BM25 matches exact
+display codes (EC 51, FL14, etc.); the 10 new traps contribute Recall=0, pulling the average
+down. The 0.255 wrong_model_rate for v2 now measures actual abstain behavior: the system
+currently retrieves plausible passages from the wrong Vitocal model in about 1 in 4 traps
+rather than abstaining, the same failure mode as v1 within the inverter domain.
 
 ---
 

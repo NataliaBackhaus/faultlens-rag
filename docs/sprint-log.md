@@ -2,6 +2,13 @@
 
 Newest entry first. Claude appends one entry per ceremony.
 
+## Sprint 09 · planning · 2026-12-11
+Goal: Fechar o projeto - corrigir o eval de heat pump e taggear o release v2.0.
+Committed: 4 pts (15.7, 15.6)
+Carried over: none
+Pulled in from sprint:10: 15.6
+Due: 2026-12-18
+
 ## Sprint 08 · review and retro · 2026-12-11
 Goal: Primeiro sprint de v2 - parsear tabelas e figuras especificas de heat pump e adicionar roteamento por device_type.
 Committed: 8 pts · Done: 13 pts (8 comprometidos + 5 stretch) · Carry-over: none
