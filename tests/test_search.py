@@ -25,6 +25,10 @@ def test_build_filter_no_args_returns_none():
     assert build_filter(None, None) is None
 
 
+def test_build_filter_no_args_with_none_device_type_returns_none():
+    assert build_filter(None, None, device_type=None) is None
+
+
 def test_build_filter_model_only():
     f = build_filter("sma_sunnyboy_hf_2-3kw", None)
     assert isinstance(f, Filter)
@@ -45,6 +49,21 @@ def test_build_filter_both():
     assert len(f.must) == 2
     keys = {c.key for c in f.must}
     assert keys == {"doc_id", "manufacturer"}
+
+
+def test_build_filter_device_type_only():
+    f = build_filter(None, None, device_type="heat_pump")
+    assert isinstance(f, Filter)
+    assert len(f.must) == 1
+    assert f.must[0].key == "device_type"
+
+
+def test_build_filter_device_type_and_model():
+    f = build_filter("viessmann_vitocal_100s", None, device_type="heat_pump")
+    assert isinstance(f, Filter)
+    keys = {c.key for c in f.must}
+    assert "doc_id" in keys
+    assert "device_type" in keys
 
 
 # --- exact_code_lookup ---
@@ -83,6 +102,25 @@ def test_exact_code_lookup_no_model_omits_models_condition():
     f = client.scroll.call_args.kwargs["scroll_filter"]
     keys = [c.key for c in f.must]
     assert "doc_id" not in keys
+
+
+def test_exact_code_lookup_device_type_added_when_no_model():
+    client = MagicMock()
+    client.scroll.return_value = ([], None)
+    exact_code_lookup(client, "5", None, device_type="heat_pump")
+    f = client.scroll.call_args.kwargs["scroll_filter"]
+    keys = [c.key for c in f.must]
+    assert "device_type" in keys
+
+
+def test_exact_code_lookup_device_type_skipped_when_model_present():
+    client = MagicMock()
+    client.scroll.return_value = ([], None)
+    exact_code_lookup(client, "5", "viessmann_vitocal_100s", device_type="heat_pump")
+    f = client.scroll.call_args.kwargs["scroll_filter"]
+    keys = [c.key for c in f.must]
+    assert "device_type" not in keys
+    assert "doc_id" in keys
 
 
 # --- retrieve ---
@@ -136,3 +174,23 @@ def test_retrieve_no_fallback_when_results_found():
         with patch("retrieval.search.search", return_value=good_result):
             result = retrieve(client, "event 34 on SB 2500HF")
     assert "_manufacturer_fallback" not in result[0]
+
+
+def test_retrieve_explicit_device_type_overrides_auto_detect():
+    client = MagicMock()
+    fake_search = [{"text": "some result"}]
+    with patch("retrieval.search.exact_code_lookup", return_value=[]):
+        with patch("retrieval.search.search", return_value=fake_search) as mock_search:
+            retrieve(client, "my device has error 5", device_type="heat_pump")
+    call_kwargs = mock_search.call_args.kwargs
+    assert call_kwargs["device_type"] == "heat_pump"
+
+
+def test_retrieve_auto_detects_heat_pump_from_query():
+    client = MagicMock()
+    fake_search = [{"text": "vitocal result"}]
+    with patch("retrieval.search.exact_code_lookup", return_value=[]):
+        with patch("retrieval.search.search", return_value=fake_search) as mock_search:
+            retrieve(client, "my heat pump shows error 5")
+    call_kwargs = mock_search.call_args.kwargs
+    assert call_kwargs["device_type"] == "heat_pump"

@@ -106,3 +106,48 @@ def test_parse_query_empty_string():
 def test_parse_query_no_llm_does_not_raise():
     result = parse_query("event 34 SB 2500HF", llm=None)
     assert isinstance(result, dict)
+
+
+# --- device_type detection ---
+
+
+def test_device_type_inverter_from_sma_model():
+    result = extract_with_regex("event 34 on SB 2500HF")
+    assert result["device_type"] == "inverter"
+
+
+def test_device_type_inverter_from_fronius_model():
+    result = extract_with_regex("Symo 10.0 error 34")
+    assert result["device_type"] == "inverter"
+
+
+def test_device_type_heat_pump_from_viessmann_model():
+    result = extract_with_regex("Vitocal 100-S fault code 5")
+    assert result["device_type"] == "heat_pump"
+
+
+def test_device_type_heat_pump_from_keyword():
+    result = extract_with_regex("my heat pump shows error 5")
+    assert result["device_type"] == "heat_pump"
+
+
+def test_device_type_heat_pump_from_vitocal_keyword():
+    result = extract_with_regex("Vitocal showing alarm 7")
+    assert result["device_type"] == "heat_pump"
+
+
+def test_device_type_none_when_unknown():
+    result = extract_with_regex("my device is broken")
+    assert result["device_type"] is None
+
+
+def test_parse_query_clarification_mentions_heat_pump():
+    result = parse_query("my heat pump shows error 5")
+    assert result["model"] is None
+    assert result["clarification"] is not None
+    assert "heat pump" in result["clarification"].lower()
+
+
+def test_parse_query_device_type_propagated():
+    result = parse_query("event 34 on SB 2500HF")
+    assert result["device_type"] == "inverter"

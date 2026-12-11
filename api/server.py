@@ -107,7 +107,7 @@ def ask(body: AskRequest, request: Request):
         root.set_attribute("faultlens.model", body.model or "")
 
         with tracer.start_as_current_span("retrieve") as span:
-            passages = retrieve(qdrant, body.question)
+            passages = retrieve(qdrant, body.question, device_type=body.device_type)
             rerank_scores = [p.get("_score", 0.0) for p in passages]
             span.set_attribute("retrieval.passages", len(passages))
             top_score = round(rerank_scores[0], 4) if rerank_scores else 0.0

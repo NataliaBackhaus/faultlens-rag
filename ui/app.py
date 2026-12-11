@@ -11,7 +11,7 @@ import streamlit as st
 
 API_URL = os.getenv("API_URL", "http://localhost:8000")
 
-MODELS = [
+INVERTER_MODELS = [
     "SB 2000HF",
     "SB 2500HF",
     "SB 3000HF",
@@ -25,6 +25,19 @@ MODELS = [
     "Fronius Symo 24.0-3-M",
     "Other / free text",
 ]
+
+HEAT_PUMP_MODELS = [
+    "Vitocal 100-S",
+    "Vitocal 200-S",
+    "Vitocal 200-A",
+    "Other / free text",
+]
+
+_DEVICE_TYPE_MAP = {
+    "Inverter": "inverter",
+    "Heat pump": "heat_pump",
+    "Auto-detect": None,
+}
 
 # ---------------------------------------------------------------------------
 # Page config - narrow layout feels like a phone on desktop too
@@ -52,7 +65,16 @@ if os.getenv("SPACE_MODE"):
 # Input form
 # ---------------------------------------------------------------------------
 with st.form("ask_form"):
-    model_choice = st.selectbox("Inverter model", MODELS)
+    device_choice = st.radio(
+        "Device type",
+        options=["Auto-detect", "Inverter", "Heat pump"],
+        horizontal=True,
+    )
+    device_type_value = _DEVICE_TYPE_MAP[device_choice]
+
+    model_list = HEAT_PUMP_MODELS if device_choice == "Heat pump" else INVERTER_MODELS
+    model_label = "Heat pump model" if device_choice == "Heat pump" else "Inverter model"
+    model_choice = st.selectbox(model_label, model_list)
     if model_choice == "Other / free text":
         model_value = st.text_input("Enter model name")
     else:
@@ -72,7 +94,11 @@ if submitted and question.strip():
         try:
             resp = requests.post(
                 f"{API_URL}/ask",
-                json={"question": question, "model": model_value or None},
+                json={
+                    "question": question,
+                    "model": model_value or None,
+                    "device_type": device_type_value,
+                },
                 timeout=60,
             )
             resp.raise_for_status()

@@ -7,6 +7,7 @@ class AskRequest(BaseModel):
     question: str
     model: str | None = None
     firmware: str | None = None
+    device_type: str | None = None
 
 
 class Citation(BaseModel):

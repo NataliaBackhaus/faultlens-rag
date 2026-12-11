@@ -4,6 +4,7 @@ from qdrant_client.models import (
     Filter,
     Fusion,
     FusionQuery,
+    MatchAny,
     MatchValue,
     Prefetch,
     SparseVector,
@@ -14,7 +15,11 @@ from retrieval.query import parse_query
 from retrieval.rerank import rerank
 
 
-def build_filter(model: str | None, manufacturer: str | None) -> Filter | None:
+def build_filter(
+    model: str | None,
+    manufacturer: str | None,
+    device_type: str | None = None,
+) -> Filter | None:
     conditions = []
 
     if model:
@@ -23,22 +28,38 @@ def build_filter(model: str | None, manufacturer: str | None) -> Filter | None:
     if manufacturer:
         conditions.append(FieldCondition(key="manufacturer", match=MatchValue(value=manufacturer)))
 
+    if device_type:
+        conditions.append(FieldCondition(key="device_type", match=MatchValue(value=device_type)))
+
     if not conditions:
         return None
 
     return Filter(must=conditions)
 
 
-def exact_code_lookup(client, error_code: str, model: str | None) -> list[dict]:
+def exact_code_lookup(
+    client,
+    error_code: str,
+    model: str | None,
+    device_type: str | None = None,
+) -> list[dict]:
     code_filter = Filter(
         must=[
-            FieldCondition(key="record_type", match=MatchValue(value="table_row")),
+            FieldCondition(
+                key="record_type",
+                match=MatchAny(any=["table_row", "parameter_row"]),
+            ),
             FieldCondition(key="error_codes", match=MatchValue(value=error_code)),
         ]
     )
 
     if model:
         code_filter.must.append(FieldCondition(key="doc_id", match=MatchValue(value=model)))
+
+    if device_type and not model:
+        code_filter.must.append(
+            FieldCondition(key="device_type", match=MatchValue(value=device_type))
+        )
 
     points, _ = client.scroll(
         collection_name=COLLECTION_NAME,
@@ -55,6 +76,7 @@ def search(
     query: str,
     model: str | None,
     manufacturer: str | None,
+    device_type: str | None = None,
     k: int = 10,
     prefetch_k: int = 20,
     mode: str = "hybrid",
@@ -68,7 +90,7 @@ def search(
         indices=sparse_obj.indices.tolist(), values=sparse_obj.values.tolist()
     )
 
-    filters = build_filter(model, manufacturer)
+    filters = build_filter(model, manufacturer, device_type)
 
     if mode == "dense":
         results = client.query_points(
@@ -115,19 +137,40 @@ def _manufacturer_from_model(model: str) -> str | None:
     return None
 
 
-def retrieve(client, query_text: str) -> list[dict]:
+def retrieve(
+    client,
+    query_text: str,
+    device_type: str | None = None,
+) -> list[dict]:
     parsed = parse_query(query_text)
+    effective_device_type = device_type if device_type is not None else parsed.get("device_type")
 
     if parsed["error_code"]:
-        results = exact_code_lookup(client, parsed["error_code"], parsed["model"])
+        results = exact_code_lookup(
+            client, parsed["error_code"], parsed["model"], effective_device_type
+        )
         if results:
             return results
 
-    results = search(client, query_text, parsed["model"], manufacturer=None, k=30)
+    results = search(
+        client,
+        query_text,
+        parsed["model"],
+        manufacturer=None,
+        device_type=effective_device_type,
+        k=30,
+    )
 
     if not results and parsed["model"]:
         manufacturer = _manufacturer_from_model(parsed["model"])
-        results = search(client, query_text, model=None, manufacturer=manufacturer, k=30)
+        results = search(
+            client,
+            query_text,
+            model=None,
+            manufacturer=manufacturer,
+            device_type=effective_device_type,
+            k=30,
+        )
         for r in results:
             r["_manufacturer_fallback"] = True
 
