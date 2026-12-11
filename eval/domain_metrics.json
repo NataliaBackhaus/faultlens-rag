@@ -1,25 +1,25 @@
 {
-  "commit": "2fdfa4f",
+  "commit": "700791b",
   "date": "2026-12-11",
   "v1": {
-    "recall@5": 0.47,
-    "recall@10": 0.47,
-    "mrr": 0.391,
-    "wrong_model_rate": 0.517,
+    "recall@5": 0.56,
+    "recall@10": 0.56,
+    "mrr": 0.466,
+    "wrong_model_rate": 0.364,
     "n": 100
   },
   "v2": {
-    "recall@5": 0.578,
-    "recall@10": 0.578,
-    "mrr": 0.458,
-    "wrong_model_rate": 0.338,
+    "recall@5": 0.711,
+    "recall@10": 0.711,
+    "mrr": 0.606,
+    "wrong_model_rate": 0.089,
     "n": 45
   },
   "combined": {
-    "recall@5": 0.5,
-    "recall@10": 0.5,
-    "mrr": 0.401,
-    "wrong_model_rate": 0.461,
+    "recall@5": 0.6,
+    "recall@10": 0.6,
+    "mrr": 0.495,
+    "wrong_model_rate": 0.283,
     "n": 150
   }
 }

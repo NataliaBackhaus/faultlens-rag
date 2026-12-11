@@ -12,6 +12,17 @@ def _normalize(s: str) -> str:
     return re.sub(r"[\s\-.]", "", s).lower()
 
 
+def build_model_to_doc(path: Path = ALIASES_PATH) -> dict[str, str]:
+    """Return {display_name: doc_id} for all aliases, preserving original casing."""
+    yaml = YAML()
+    data = yaml.load(path)
+    mapping: dict[str, str] = {}
+    for doc_id, entry in data.items():
+        for alias in entry["aliases"]:
+            mapping[alias] = doc_id
+    return mapping
+
+
 def load_aliases(path: Path = ALIASES_PATH) -> dict[str, str]:
     """Return {normalized_alias: doc_id} from aliases.yaml."""
     yaml = YAML()

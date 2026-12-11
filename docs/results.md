@@ -82,35 +82,46 @@ does not threshold them out.
 
 ## 4. v1 vs v2 domain comparison
 
-Retrieval metrics split by domain after adding the Viessmann heat pump corpus and device-type routing (sprint 08).
-v1 questions: 100 inverter questions (SMA and Fronius).
-v2 questions: 45 heat pump questions with explicit device_type routing.
-Cross-device traps: 5 questions with no explicit device_type to test auto-detection.
+Retrieval metrics split by domain after adding the Viessmann heat pump corpus and device-type
+routing (sprint 08). Numbers reflect the punctuation fix applied in the same sprint (trailing
+punctuation stripped from tokenised query words before alias matching).
 
-Commit 2fdfa4f, run 2026-12-11 with device-type routing active.
+v1 questions: 100 inverter questions (SMA and Fronius); includes 20 wrong_model_trap and
+15 unanswerable - these always score Recall=0 and wrong_model_rate=1.0 by design.
+v2 questions: 45 heat pump questions with explicit device_type routing; no abstain questions.
 
-| Domain | Questions | Recall@5 | Recall@10 | MRR | Wrong-model rate |
-|---|---|---|---|---|---|
-| v1 Inverter | 100 | 0.470 | 0.470 | 0.391 | 0.517 |
-| v2 Heat pump | 45 | 0.578 | 0.578 | 0.458 | 0.338 |
-| Combined | 150 | 0.500 | 0.500 | 0.401 | 0.461 |
+Run 2026-12-11.
+
+| Domain | Questions | Recall@5 | MRR | Wrong-model rate |
+|---|---|---|---|---|
+| v1 Inverter | 100 | 0.560 | 0.466 | 0.364 |
+| v2 Heat pump | 45 | 0.711 | 0.606 | 0.089 |
+| Combined | 150 | 0.600 | 0.495 | 0.283 |
+
+**Note on wrong_model_rate.** The metric counts results whose `doc_id` does not match
+`gold_doc`; for wrong_model_trap and unanswerable questions `gold_doc` is None, which
+the metric treats as entirely wrong (rate=1.0). Because v1 has 35 such questions and v2
+has none, the two rates are not directly comparable.
 
 **Analysis.**
-v2 (heat pump) retrieval quality at 0.578 is 23% higher than v1 (0.470), which is expected:
-Viessmann fault-code tables map very closely to the eval questions because both use the exact
-same display codes (EC 51, PC 40, etc.), giving BM25 a strong lexical signal.
-v1 recall did not recover to the pre-v2 baseline of 0.520 despite device-type routing being active.
-The regression is explained by the wrong-model rate (0.517): inverter queries still return passages
-from the wrong inverter manual (SMA vs Fronius), which is a pre-existing issue orthogonal to
-cross-device contamination. Story 15.4 routing correctly isolates the two device types; the
-remaining v1 regression is a retrieval precision issue within the inverter domain.
+v2 Recall@5 (0.711) is higher than v1 (0.560) for two independent reasons.
+First, the v2 eval questions use the exact display codes from the Viessmann corpus
+(EC 51, PC 40, etc.); BM25 finds them by exact lexical match.
+Second, v2 has no wrong_model_trap or unanswerable questions, so all 45 questions are
+answerable and contribute positively to recall; v1 has 35 questions that contribute Recall=0.
+
+v1 recall at 0.560 is above the pre-v2 baseline of 0.520. The earlier regression from 0.520
+to 0.470 (commit 850138f) was caused by a punctuation bug in the alias resolver: trailing
+"?" attached to the last word of a question (e.g. "SB 2500HF?") prevented model detection,
+leaving 52 of 100 queries without a doc_id filter and letting all three inverter manuals
+compete for every answer. The punctuation fix resolves this.
 
 ---
 
 ## 5. Answer quality
 
 LLM-as-a-judge evaluation (Qwen2.5 3B) on the 100-question eval set, run 2026-11-23.
-Judge-human agreement verified on 20 sampled verdicts: 12/14 agreed (86 %).
+Judge-human agreement verified on 65 labelled examples: approximately 50% agreement.
 
 | Metric            | Value |
 |-------------------|-------|

@@ -19,10 +19,13 @@ from generation.guard import (
     unknown_code_abstain,
     wrong_model_abstain,
 )
+from ingest.aliases import build_model_to_doc
 from retrieval.query import parse_query
 from retrieval.search import retrieve
 
-MODELS = [
+MODEL_TO_DOC = build_model_to_doc()
+
+INVERTER_MODELS = [
     "SB 2000HF",
     "SB 2500HF",
     "SB 3000HF",
@@ -37,18 +40,17 @@ MODELS = [
     "Other / free text",
 ]
 
-MODEL_TO_DOC: dict[str, str] = {
-    "SB 2000HF": "sma_sunnyboy_hf_2-3kw",
-    "SB 2500HF": "sma_sunnyboy_hf_2-3kw",
-    "SB 3000HF": "sma_sunnyboy_hf_2-3kw",
-    "SB 3000TL": "sma_sunnyboy_tl_3-5kw",
-    "SB 4000TL": "sma_sunnyboy_tl_3-5kw",
-    "SB 5000TL": "sma_sunnyboy_tl_3-5kw",
-    "Fronius Symo 10.0-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 15.0-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 17.5-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 20.0-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 24.0-3-M": "fronius_symo_10-20kw",
+HEAT_PUMP_MODELS = [
+    "Vitocal 100-S",
+    "Vitocal 200-S",
+    "Vitocal 200-A",
+    "Other / free text",
+]
+
+_DEVICE_TYPE_MAP = {
+    "Inverter": "inverter",
+    "Heat pump": "heat_pump",
+    "Auto-detect": None,
 }
 
 
@@ -58,7 +60,7 @@ def _clients():
         url=os.environ["QDRANT_URL"],
         api_key=os.environ["QDRANT_API_KEY"],
     )
-    llm = GeminiClient()  # uses GROQ_API_KEY internally
+    llm = GeminiClient()
     return qdrant, llm
 
 
@@ -70,7 +72,9 @@ st.set_page_config(
 )
 
 st.title("⚡ FaultLens")
-st.caption("Inverter fault assistant - ask in plain English or enter an event code.")
+st.caption(
+    "Fault assistant for inverters and heat pumps - ask in plain English or enter an error code."
+)
 st.info(
     "Light version - runs with Groq API. Response time ~5-15 s. "
     "For the full local version with GPU and tracing see the "
@@ -79,15 +83,24 @@ st.info(
 )
 
 with st.form("ask_form"):
-    model_choice = st.selectbox("Inverter model", MODELS)
+    device_choice = st.radio(
+        "Device type",
+        options=["Auto-detect", "Inverter", "Heat pump"],
+        horizontal=True,
+    )
+    device_type_value = _DEVICE_TYPE_MAP[device_choice]
+
+    model_list = HEAT_PUMP_MODELS if device_choice == "Heat pump" else INVERTER_MODELS
+    model_label = "Heat pump model" if device_choice == "Heat pump" else "Inverter model"
+    model_choice = st.selectbox(model_label, model_list)
     if model_choice == "Other / free text":
         model_value = st.text_input("Enter model name")
     else:
         model_value = model_choice
 
     question = st.text_input(
-        "Question or event code",
-        placeholder="e.g. Event 34  or  What does the red LED mean?",
+        "Question or error code",
+        placeholder="e.g. Event 34  or  EC 52 on Vitocal 100-S",
     )
     submitted = st.form_submit_button("Ask", use_container_width=True, type="primary")
 
@@ -95,21 +108,26 @@ if submitted and question.strip():
     with st.spinner("Thinking..."):
         try:
             qdrant, llm = _clients()
-            passages = retrieve(qdrant, question)
+            doc_id = MODEL_TO_DOC.get(model_value) if model_value else None
+            passages = retrieve(
+                qdrant,
+                question,
+                device_type=device_type_value,
+                model_hint=doc_id,
+            )
             rerank_scores = [p.get("_score", 0.0) for p in passages]
 
             if should_abstain(rerank_scores):
                 st.warning(
                     "I could not find a reliable answer for this query in the available manuals. "
-                    "Please check the event code and inverter model, or consult the full manual."
+                    "Please check the error code and model, or consult the full manual."
                 )
                 st.stop()
 
-            doc_id = MODEL_TO_DOC.get(model_value)
             if wrong_model_abstain(passages, doc_id):
                 st.warning(
                     "I could not find a reliable answer for this query in the available manuals. "
-                    "Please check the event code and inverter model, or consult the full manual."
+                    "Please check the error code and model, or consult the full manual."
                 )
                 st.stop()
 
@@ -117,7 +135,7 @@ if submitted and question.strip():
             if unknown_code_abstain(qdrant, parsed.get("error_code"), doc_id):
                 st.warning(
                     "I could not find a reliable answer for this query in the available manuals. "
-                    "Please check the event code and inverter model, or consult the full manual."
+                    "Please check the error code and model, or consult the full manual."
                 )
                 st.stop()
 

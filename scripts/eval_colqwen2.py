@@ -12,21 +12,11 @@ import torch
 from colpali_engine.models import ColQwen2, ColQwen2Processor
 
 from eval.metrics import recall_at_k as rag_recall_at_k
+from ingest.aliases import build_model_to_doc
 from ingest.index import get_client
 from retrieval.search import retrieve
 
-MODEL_TO_DOC = {
-    "SB 2000HF": "sma_sunnyboy_hf_2-3kw",
-    "SB 2500HF": "sma_sunnyboy_hf_2-3kw",
-    "SB 3000HF": "sma_sunnyboy_hf_2-3kw",
-    "SB 3000TL": "sma_sunnyboy_tl_3-5kw",
-    "SB 4000TL": "sma_sunnyboy_tl_3-5kw",
-    "SB 5000TL": "sma_sunnyboy_tl_3-5kw",
-    "Fronius Symo 10.0-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 15.0-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 17.5-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 20.0-3-M": "fronius_symo_10-20kw",
-}
+MODEL_TO_DOC = build_model_to_doc()
 
 
 def colqwen2_recall(

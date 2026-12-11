@@ -141,13 +141,15 @@ def retrieve(
     client,
     query_text: str,
     device_type: str | None = None,
+    model_hint: str | None = None,
 ) -> list[dict]:
     parsed = parse_query(query_text)
+    effective_model = model_hint if model_hint is not None else parsed.get("model")
     effective_device_type = device_type if device_type is not None else parsed.get("device_type")
 
     if parsed["error_code"]:
         results = exact_code_lookup(
-            client, parsed["error_code"], parsed["model"], effective_device_type
+            client, parsed["error_code"], effective_model, effective_device_type
         )
         if results:
             return results
@@ -155,14 +157,14 @@ def retrieve(
     results = search(
         client,
         query_text,
-        parsed["model"],
+        effective_model,
         manufacturer=None,
         device_type=effective_device_type,
         k=30,
     )
 
-    if not results and parsed["model"]:
-        manufacturer = _manufacturer_from_model(parsed["model"])
+    if not results and effective_model:
+        manufacturer = _manufacturer_from_model(effective_model)
         results = search(
             client,
             query_text,

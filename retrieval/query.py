@@ -44,7 +44,7 @@ def extract_with_regex(text: str) -> dict:
         result["error_code"] = match.group(1)
 
     aliases = load_aliases()
-    words = text.split()
+    words = [w.strip(".,;:?!()") for w in text.split()]
     model = None
 
     for size in (3, 2, 1):

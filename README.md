@@ -11,7 +11,7 @@ reattempt on the roof. FaultLens RAG takes the inverter model and error code, se
 indexed manuals (including figures), and returns the diagnosis with the exact page cited.
 
 v1 covers SMA Sunny Boy HF/TL and Fronius Symo inverters (English manuals). v2 adds Viessmann
-heat pumps. The entire stack is free and open-source. The local version needs no API keys; the hosted demo uses a free Groq API key.
+Vitocal heat pumps (English manuals). The entire stack is free and open-source. The local version needs no API keys; the hosted demo uses a free Groq API key.
 
 ---
 
@@ -158,7 +158,7 @@ Phoenix UI at `http://localhost:6006`.
 | Generation | Qwen2.5 3B via Ollama | Free, local, instruction-tuned, structured JSON |
 | API | FastAPI | Typed, easy to test |
 | UI | Streamlit | Rapid prototype, feedback capture |
-| Eval | Ragas + local judge | No OpenAI; Qwen2.5 3B as judge (86 % human agreement) |
+| Eval | Ragas + local judge | No OpenAI; Qwen2.5 3B as judge (see judge caveat in Results) |
 | Tracing | OpenTelemetry + Arize Phoenix | Span tree per query, free local instance |
 
 Local hardware: Intel Core i5-14600K, 15 GB RAM, AMD Radeon RX 6750 XT (12 GB VRAM).
@@ -168,9 +168,9 @@ Measured: qwen2.5:3b at 60-134 tokens/s, qwen2.5vl:7b at ~75 tokens/s via ROCm.
 
 ## What is next
 
-- Lower abstain threshold to raise recall (currently 0.343) without hurting precision (currently 1.000)
-- Improve citation accuracy with constrained decoding or post-processing
-- v2: Viessmann heat pump manuals (German + English)
+- Improve retrieval within the inverter domain (SMA vs Fronius wrong-model confusion)
+- Add wrong-model traps for heat pump models to the eval set (v2 currently has none)
+- Cross-encoder fine-tuning on domain-specific (query, passage) pairs
 
 ---
 

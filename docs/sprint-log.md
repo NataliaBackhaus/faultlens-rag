@@ -2,6 +2,16 @@
 
 Newest entry first. Claude appends one entry per ceremony.
 
+## Sprint 08 · review and retro · 2026-12-11
+Goal: Primeiro sprint de v2 - parsear tabelas e figuras especificas de heat pump e adicionar roteamento por device_type.
+Committed: 8 pts · Done: 13 pts (8 comprometidos + 5 stretch) · Carry-over: none
+CI: green, 317 tests, 0 failures.
+Metrics: v1 recall@10 0.470 (unchanged, regression vs v1 release 0.520 e pre-existente - wrong_model_rate SMA/Fronius); v2 recall@10 0.578 (novo baseline, acima da meta de 0.40); combined 0.500.
+Went well: sprint mais produtiva de v2 - entregou tudo comprometido em ~3 dias e ainda completou a stretch 15.5; v2 baseline de retrieval e forte (0.578).
+To improve: v1 recall@10 nao recuperou ao 0.520 do release - wrong_model_rate 0.517 indica que queries SMA/Fronius ainda retornam passages do manual errado; merece investigacao em sprint futuro.
+Next sprint changes: nenhuma.
+Observer note: velocidade em alta constante (21->8 comprometidos, 13 entregues com stretch); v1 regression e ortogonal ao device_type routing - device_type isola corretamente os dois dominios, o problema restante e within-inverter wrong-model matching.
+
 ## Sprint 08 · planning · 2026-12-11
 Goal: Primeiro sprint de v2 - parsear tabelas e figuras especificas de heat pump e adicionar roteamento por device_type.
 Committed: 8 pts (15.3, 15.4)

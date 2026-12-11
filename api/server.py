@@ -19,28 +19,14 @@ from generation.guard import (
     wrong_model_abstain,
 )
 from generation.llm_client import OllamaClient
+from ingest.aliases import build_model_to_doc
 from ingest.index import get_client
 from retrieval.query import parse_query
 from retrieval.search import retrieve
 from tracing.setup import configure_tracing, tracer
 
 SPACE_MODE = bool(os.getenv("SPACE_MODE"))
-
-# MODEL_TO_DOC maps the human-readable model name from the request to the
-# doc_id used inside Qdrant - needed by wrong_model_abstain.
-MODEL_TO_DOC: dict[str, str] = {
-    "SB 2000HF": "sma_sunnyboy_hf_2-3kw",
-    "SB 2500HF": "sma_sunnyboy_hf_2-3kw",
-    "SB 3000HF": "sma_sunnyboy_hf_2-3kw",
-    "SB 3000TL": "sma_sunnyboy_tl_3-5kw",
-    "SB 4000TL": "sma_sunnyboy_tl_3-5kw",
-    "SB 5000TL": "sma_sunnyboy_tl_3-5kw",
-    "Fronius Symo 10.0-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 15.0-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 17.5-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 20.0-3-M": "fronius_symo_10-20kw",
-    "Fronius Symo 24.0-3-M": "fronius_symo_10-20kw",
-}
+MODEL_TO_DOC = build_model_to_doc()
 
 
 @asynccontextmanager
@@ -106,8 +92,15 @@ def ask(body: AskRequest, request: Request):
         root.set_attribute("faultlens.question", body.question)
         root.set_attribute("faultlens.model", body.model or "")
 
+        doc_id = MODEL_TO_DOC.get(body.model) if body.model else None
+
         with tracer.start_as_current_span("retrieve") as span:
-            passages = retrieve(qdrant, body.question, device_type=body.device_type)
+            passages = retrieve(
+                qdrant,
+                body.question,
+                device_type=body.device_type,
+                model_hint=doc_id,
+            )
             rerank_scores = [p.get("_score", 0.0) for p in passages]
             span.set_attribute("retrieval.passages", len(passages))
             top_score = round(rerank_scores[0], 4) if rerank_scores else 0.0
@@ -126,7 +119,6 @@ def ask(body: AskRequest, request: Request):
                 citations=[],
             )
 
-        doc_id = MODEL_TO_DOC.get(body.model)
         if wrong_model_abstain(passages, doc_id):
             root.set_attribute("faultlens.abstained", True)
             root.set_attribute("faultlens.abstain_reason", "wrong_model")
