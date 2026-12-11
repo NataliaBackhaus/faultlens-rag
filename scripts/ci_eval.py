@@ -19,7 +19,9 @@ THRESHOLD = 0.40
 
 def main() -> None:
     with open("eval/questions.jsonl") as f:
-        questions = [json.loads(line) for line in f if line.strip()]
+        all_questions = [json.loads(line) for line in f if line.strip()]
+    # seed index only contains the v1 (SMA and Fronius) manuals
+    questions = [q for q in all_questions if "device_type" not in q]
 
     client = QdrantClient(path=SEED_PATH)
 

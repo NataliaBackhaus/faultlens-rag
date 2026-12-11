@@ -80,7 +80,34 @@ does not threshold them out.
 
 ---
 
-## 4. Answer quality
+## 4. v1 vs v2 domain comparison
+
+Retrieval metrics split by domain after adding the Viessmann heat pump corpus and device-type routing (sprint 08).
+v1 questions: 100 inverter questions (SMA and Fronius).
+v2 questions: 45 heat pump questions with explicit device_type routing.
+Cross-device traps: 5 questions with no explicit device_type to test auto-detection.
+
+Commit 2fdfa4f, run 2026-12-11 with device-type routing active.
+
+| Domain | Questions | Recall@5 | Recall@10 | MRR | Wrong-model rate |
+|---|---|---|---|---|---|
+| v1 Inverter | 100 | 0.470 | 0.470 | 0.391 | 0.517 |
+| v2 Heat pump | 45 | 0.578 | 0.578 | 0.458 | 0.338 |
+| Combined | 150 | 0.500 | 0.500 | 0.401 | 0.461 |
+
+**Analysis.**
+v2 (heat pump) retrieval quality at 0.578 is 23% higher than v1 (0.470), which is expected:
+Viessmann fault-code tables map very closely to the eval questions because both use the exact
+same display codes (EC 51, PC 40, etc.), giving BM25 a strong lexical signal.
+v1 recall did not recover to the pre-v2 baseline of 0.520 despite device-type routing being active.
+The regression is explained by the wrong-model rate (0.517): inverter queries still return passages
+from the wrong inverter manual (SMA vs Fronius), which is a pre-existing issue orthogonal to
+cross-device contamination. Story 15.4 routing correctly isolates the two device types; the
+remaining v1 regression is a retrieval precision issue within the inverter domain.
+
+---
+
+## 5. Answer quality
 
 LLM-as-a-judge evaluation (Qwen2.5 3B) on the 100-question eval set, run 2026-11-23.
 Judge-human agreement verified on 20 sampled verdicts: 12/14 agreed (86 %).

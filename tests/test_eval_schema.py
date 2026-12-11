@@ -2,7 +2,13 @@ import json
 from pathlib import Path
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
-VALID_TYPES = {"code_lookup", "figure_question", "wrong_model_trap", "unanswerable"}
+VALID_TYPES = {
+    "code_lookup",
+    "figure_question",
+    "wrong_model_trap",
+    "unanswerable",
+    "cross_device_trap",
+}
 REQUIRED_FIELDS = {"id", "question", "model", "gold_doc", "gold_page", "gold_answer", "type"}
 
 
