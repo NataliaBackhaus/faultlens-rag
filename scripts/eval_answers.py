@@ -198,6 +198,26 @@ def main():
     print(f"abstain_precision : {abstain_p:.3f}")
     print(f"abstain_recall    : {abstain_r:.3f}")
 
+    # per-type abstain breakdown
+    abstain_types = {
+        "wrong_model_trap v1": [
+            q for q in questions if q["type"] == "wrong_model_trap" and "device_type" not in q
+        ],
+        "wrong_model_trap v2": [
+            q
+            for q in questions
+            if q["type"] == "wrong_model_trap" and q.get("device_type") == "heat_pump"
+        ],
+        "unanswerable": [q for q in questions if q["type"] == "unanswerable"],
+    }
+    result_map = {r["id"]: r for r in results}
+    print("\n--- abstain recall by type ---")
+    for label, qs in abstain_types.items():
+        if not qs:
+            continue
+        correct = sum(1 for q in qs if result_map.get(q["id"], {}).get("abstained", False))
+        print(f"{label:<26}: {correct}/{len(qs)} = {correct / len(qs):.2f}")
+
     if args.dump_handcheck:
         dump_path = Path(args.dump_handcheck)
         with open(dump_path, "w", newline="") as f:

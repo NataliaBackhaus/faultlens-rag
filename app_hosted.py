@@ -19,11 +19,12 @@ from generation.guard import (
     unknown_code_abstain,
     wrong_model_abstain,
 )
-from ingest.aliases import build_model_to_doc
+from ingest.aliases import build_model_to_doc, load_aliases, resolve
 from retrieval.query import parse_query
 from retrieval.search import retrieve
 
 MODEL_TO_DOC = build_model_to_doc()
+_NORMALIZED_ALIASES = load_aliases()
 
 INVERTER_MODELS = [
     "SB 2000HF",
@@ -36,7 +37,6 @@ INVERTER_MODELS = [
     "Fronius Symo 15.0-3-M",
     "Fronius Symo 17.5-3-M",
     "Fronius Symo 20.0-3-M",
-    "Fronius Symo 24.0-3-M",
     "Other / free text",
 ]
 
@@ -108,7 +108,11 @@ if submitted and question.strip():
     with st.spinner("Thinking..."):
         try:
             qdrant, llm = _clients()
-            doc_id = MODEL_TO_DOC.get(model_value) if model_value else None
+            doc_id = (
+                MODEL_TO_DOC.get(model_value) or resolve(model_value, _NORMALIZED_ALIASES)
+                if model_value
+                else None
+            )
             passages = retrieve(
                 qdrant,
                 question,

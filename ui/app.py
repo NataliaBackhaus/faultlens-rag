@@ -22,7 +22,6 @@ INVERTER_MODELS = [
     "Fronius Symo 15.0-3-M",
     "Fronius Symo 17.5-3-M",
     "Fronius Symo 20.0-3-M",
-    "Fronius Symo 24.0-3-M",
     "Other / free text",
 ]
 

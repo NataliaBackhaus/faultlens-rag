@@ -36,27 +36,29 @@ on this domain because error codes are exact lexical tokens ("Event 34", "Waitin
 The cross-encoder reranker doubles Recall@10 and nearly quadruples MRR - the single largest
 improvement in the pipeline.
 
-### Answer quality (Qwen2.5 3B judge, 100 questions, 2026-12-01)
+### Answer quality (Qwen2.5 3B judge, 160 questions, 2026-12-11)
 
 | Metric | Value |
 |---|---|
-| Faithfulness | 0.877 |
-| Correctness | 0.877 |
-| Citation accuracy | 0.692 |
+| Faithfulness | 0.919 |
+| Correctness | 0.919 |
+| Citation accuracy | 0.739 |
 | Abstain precision | 1.000 |
-| Abstain recall | 0.514 |
+| Abstain recall (overall) | 0.367 |
+| Abstain recall - v1 wrong-model traps | 18/20 = 0.90 |
+| Abstain recall - v2 wrong-model traps | 0/10 = 0.00 |
+| Abstain recall - unanswerable | 0/19 = 0.00 |
 
-Citation accuracy jumped from 0.40 to 0.69 after moving citation resolution server-side: the
-model now outputs only an index (`[1]`) and the server fills in the doc_id and page from
-passage metadata. Abstain recall rose from 0.34 to 0.51 after adding a deterministic check
-that the queried error code exists in the index before calling the LLM.
+The v1 wrong-model guard works well (0.90): `unknown_code_abstain` extracts the SMA/Fronius
+event code from the question, checks whether it exists in the requested model's index, and
+refuses when it does not. The v2 guard fires 0% because the error-code regex does not yet
+match heat pump code formats (EC 51, PC 40, FL14, etc.), so `unknown_code_abstain` receives
+`error_code=None` and skips the check. The overall abstain recall drop from 0.51 to 0.37
+reflects this gap, not a regression in v1 behavior.
 
 **Judge reliability caveat.** Faithfulness and correctness are scored by the same Qwen2.5 3B
 that generates the answers. Validation on 65 labelled examples shows the 3B judge agrees with
-human labels only 50% of the time - essentially random. A larger judge (Groq 27B) showed
-similar disagreement (43%). The root cause is an underspecified rubric: both judges tend to
-accept an answer if the main diagnosis is present, while human reviewers also require the
-recommended action. These LLM-judged metrics should be treated as directional, not precise.
+human labels only 50% of the time. These metrics should be treated as directional, not precise.
 
 Full report with sprint-by-sprint evolution: [`docs/results.md`](docs/results.md).
 
@@ -169,7 +171,7 @@ Measured: qwen2.5:3b at 60-134 tokens/s, qwen2.5vl:7b at ~75 tokens/s via ROCm.
 ## What is next
 
 - Improve retrieval within the inverter domain (SMA vs Fronius wrong-model confusion)
-- Add wrong-model traps for heat pump models to the eval set (v2 currently has none)
+- Extend the error-code regex to cover heat pump code formats (EC, PC, LC, PH, FL, EL) so the v2 wrong-model guard fires
 - Cross-encoder fine-tuning on domain-specific (query, passage) pairs
 
 ---

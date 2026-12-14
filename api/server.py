@@ -19,7 +19,7 @@ from generation.guard import (
     wrong_model_abstain,
 )
 from generation.llm_client import OllamaClient
-from ingest.aliases import build_model_to_doc
+from ingest.aliases import build_model_to_doc, load_aliases, resolve
 from ingest.index import get_client
 from retrieval.query import parse_query
 from retrieval.search import retrieve
@@ -27,6 +27,7 @@ from tracing.setup import configure_tracing, tracer
 
 SPACE_MODE = bool(os.getenv("SPACE_MODE"))
 MODEL_TO_DOC = build_model_to_doc()
+_NORMALIZED_ALIASES = load_aliases()
 
 
 @asynccontextmanager
@@ -92,7 +93,11 @@ def ask(body: AskRequest, request: Request):
         root.set_attribute("faultlens.question", body.question)
         root.set_attribute("faultlens.model", body.model or "")
 
-        doc_id = MODEL_TO_DOC.get(body.model) if body.model else None
+        doc_id = (
+            MODEL_TO_DOC.get(body.model) or resolve(body.model, _NORMALIZED_ALIASES)
+            if body.model
+            else None
+        )
 
         with tracer.start_as_current_span("retrieve") as span:
             passages = retrieve(
